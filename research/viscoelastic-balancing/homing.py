@@ -131,7 +131,7 @@ class Rig:
 
     def hold(self, end, phase, duration=HOLD_S, goal=None, *, deadline=None, settle_timeout=30, axial_pose=False,
              local_normal=(0, 0, 1), pose_timeout=POSE_MAX_AGE_S, pose_check=None,
-             sample_stop=None, decrement_rate=DECREMENT_KGF_S, settle_gap=0.0):
+             sample_stop=None, decrement_rate=DECREMENT_KGF_S, settle_gap=0.0, window=None):
         if not np.isfinite(end).all() or min(end) < 0 or max(end) >= self.limit:
             raise ValueError("Probe target outside configured force limits")
         self.report(
@@ -274,6 +274,8 @@ class Rig:
                 within_goal &= pose_check(self.pose)
             if now - stable >= duration:
                 samples = np.array(poses)
+                if window is not None:
+                    window[:] = samples
                 orientations = Rotation.from_quat(samples[:, 3:])
                 if axial_pose:
                     # The normal has two equivalent signs for a planar marker.
