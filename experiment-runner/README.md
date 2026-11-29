@@ -25,13 +25,12 @@ Run the library tests with:
 ```
 
 On the Pi, `make setup-pi` installs and starts `experiment-runner-server`.
-The systemd service holds the hardware lock and listens on loopback port
-8000. From a workstation, connect through the SSH tunnel described in the
-[Pi service guide](../deploy/README.md).
+The systemd service holds the hardware lock and listens on TCP port 8000.
+From a workstation on the lab LAN, replace `<pi-lan-ip>` with the Pi's LAN address.
 
 Upload a table and save its result with:
 
-    curl --fail --data-binary @spirob_force_actuation.csv 'http://127.0.0.1:8000/run?unit=N' -o result.csv
+    curl --fail-with-body --data-binary @spirob_force_actuation.csv 'http://<pi-lan-ip>:8000/run?unit=N' -o result.csv
 
 For an entire run, omit a tendon column to leave its motor idle. Keep the remaining
 columns in tendon order. An empty cell stops tension control for that tendon

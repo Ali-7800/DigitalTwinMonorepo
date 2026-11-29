@@ -21,14 +21,10 @@ Setup installs the Python packages into `.venv`, builds the streamer, and
 uses `sudo` to install and enable all three units. Run setup again while the
 rig is idle to reinstall the units and restart the services.
 
-The GPIO streamer serves load-cell samples locally on UDP port 5050. The
-experiment server listens on the Pi's loopback address on TCP port 8000.
-From your workstation, open a tunnel and use `http://127.0.0.1:8000/run` in
-your client:
-
-```sh
-ssh -N -L 8000:127.0.0.1:8000 spirob
-```
+The GPIO streamer serves load-cell samples on loopback port 5050. The
+experiment server listens on all IPv4 interfaces on TCP port 8000. Clients on
+the lab LAN can submit to `http://<pi-lan-ip>:8000/run`. The endpoint accepts
+actuation uploads without authentication, so keep port 8000 on the trusted lab LAN.
 
 For a foreground trial, stop the experiment server first so the collector can
 acquire the hardware lock. Start the service again after the trial.

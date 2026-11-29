@@ -61,6 +61,7 @@ def handler(runner, mapping):
                     runner.worker.join()
                     run = runner.get(run["id"])
                     if run["status"] != "complete":
+                        self.log_error("Experiment %s %s: %r", run["id"], run["status"], run.get("error"))
                         self.send_error(503, run["status"], run.get("error"))
                         return
                     result = export(runner.root / run["id"], mapping)
