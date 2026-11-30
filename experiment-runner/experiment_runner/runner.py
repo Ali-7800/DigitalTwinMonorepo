@@ -3,6 +3,7 @@ import csv
 import json
 import logging
 import math
+import re
 import threading
 import time
 from collections import deque
@@ -121,7 +122,9 @@ class Experiments:
             write_json(self.root / run["id"] / "run.json", updated)
             run.update(updated)
 
-    def submit(self, table, raw, label, repeats, required_bodies=(), *, body_prefix=None, name=None):
+    def submit(self, table, raw, label, repeats, required_bodies=(), *, body_prefix=None, name=None, run_id=None):
+        if run_id is not None and (repeats != 1 or name or not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9]{6}", run_id)):
+            raise ValueError("An explicit run ID must be a timestamp for a single unnamed trial.")
         with self.lock:
             if self.worker and self.worker.is_alive():
                 raise BusyError("A batch is already active.")
@@ -132,16 +135,16 @@ class Experiments:
             sequence = sha256(json.dumps(table.response(), sort_keys=True).encode()).hexdigest()
             runs = []
             for trial in range(1, repeats + 1):
-                run_id = uuid4().hex
+                trial_id = run_id or uuid4().hex
                 if name:
-                    run_id += f"_{name}"
-                folder = self.root / run_id
+                    trial_id += f"_{name}"
+                folder = self.root / trial_id
                 folder.mkdir()
                 (folder / "actuation.csv").write_bytes(raw)
-                run = dict(id=run_id, batch=batch, sequence=sequence, trial=trial, label=label, table=table.response(),
+                run = dict(id=trial_id, batch=batch, sequence=sequence, trial=trial, label=label, table=table.response(),
                            simulated=self.simulated, created=datetime.now(timezone.utc).isoformat())
                 self.mark(run, "queued")
-                self.runs[run_id] = run
+                self.runs[trial_id] = run
                 runs.append(run)
             self.worker = threading.Thread(target=self.play, args=(table, runs, required_bodies, body_prefix),
                                            name="trial-runner")

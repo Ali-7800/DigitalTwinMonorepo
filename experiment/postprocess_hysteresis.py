@@ -121,16 +121,18 @@ def main():
         run = json.loads(path.read_text())
         if run["simulated"] or run["status"] not in ("complete", "failed", "cancelled", "interrupted"):
             continue
-        if run["id"] in seen:
+        group = path.parent.parent.name
+        key = (group, run["id"]) if group.startswith("exp1_hysteresis-") else run["id"]
+        if key in seen:
             continue
         results.extend(export_run(path, run, args.output_dir))
-        seen.add(run["id"])
+        seen.add(key)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with (args.output_dir / "manifest.csv").open("w", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(("csv", "run_id", "run_status", "tendon", "cycle", "duration_s", "paired_frames"))
         writer.writerows(results)
-    print(f"Exported {len(results)} complete cycles from {len({row[1] for row in results})} trials.")
+    print(f"Exported {len(results)} complete cycles from {len({Path(row[0]).parent for row in results})} trials.")
 
 
 if __name__ == "__main__":

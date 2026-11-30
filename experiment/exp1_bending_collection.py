@@ -55,7 +55,18 @@ def main(*, pair=False):
     label = f"Exp {number} bending collection"
     if args.single_mode:
         label += " (single mode)"
-    return collect_trial(raw, tendons, cycle_duration, args.cycles, args, number=number, label=label)
+    group = None
+    if not pair:
+        increment = f"{args.steps}steps" if args.steps is not None else f"step{args.step_kgf}"
+        group = f"exp1_hysteresis-T{args.tendon}-F{args.force_kgf}-dw{args.dwell_s}-{increment}-C{args.cycles}"
+        group = group.replace(".", "_")
+        if args.single_mode:
+            group += "-single"
+        if args.name:
+            group += f"-{args.name}"
+    return collect_trial(
+        raw, tendons, cycle_duration, args.cycles, args, number=number, label=label, group=group,
+    )
 
 
 def run_cli(*, pair=False):

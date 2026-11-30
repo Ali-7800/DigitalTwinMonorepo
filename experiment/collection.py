@@ -45,7 +45,7 @@ def export(path, run, poses, controls, tendons, cycle_duration, cycles):
     return len(recorded) == cycles
 
 
-def collect_local(raw, path, tendons, cycle_duration, cycles, args, *, label, required_bodies=()):
+def collect_local(raw, path, tendons, cycle_duration, cycles, args, *, label, required_bodies=(), run_id=None):
     import fcntl
 
     from control_core import open_controller, safety_limits
@@ -90,7 +90,8 @@ def collect_local(raw, path, tendons, cycle_duration, cycles, args, *, label, re
             raise RuntimeError("Another collector owns the hardware.") from None
         hardware = ForcePID(None)
         hardware.validate(table)
-        experiment = Experiments(path.with_suffix(""), hardware, record_poses=not args.no_poses)
+        root = path.parent.parent if run_id is not None else path.with_suffix("")
+        experiment = Experiments(root, hardware, record_poses=not args.no_poses)
         stopped = False
         run = None
         try:
@@ -104,7 +105,9 @@ def collect_local(raw, path, tendons, cycle_duration, cycles, args, *, label, re
                         break
                     except RuntimeError:
                         time.sleep(0.05)
-            run, = experiment.submit(table, raw, label, 1, required_bodies, body_prefix=BODY_PREFIX)
+            run, = experiment.submit(
+                table, raw, label, 1, required_bodies, body_prefix=BODY_PREFIX, run_id=run_id,
+            )
             print(f"{label} | Recording run {run['id']}", flush=True)
             next_report = 0.0
             while experiment.worker.is_alive():
@@ -174,16 +177,19 @@ def validate_collection_arguments(parser, args):
         parser.error("Use a positive tightening pulse limit.")
 
 
-def collect_trial(raw, tendons, cycle_duration, cycles, args, *, number, label, required_bodies=()):
+def collect_trial(raw, tendons, cycle_duration, cycles, args, *, number, label, required_bodies=(), group=None):
     folder = args.output_dir.expanduser().resolve()
     folder.mkdir(parents=True, exist_ok=True)
     name = f"exp{number}"
     if args.single_mode:
         name += "_single_mode"
-    stem = f'{name}_{datetime.now().strftime("%Y%m%d_%H%M%S_%f")}'
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    stem = f"{name}_{timestamp}"
     if args.name:
         stem += f"_{args.name}"
     path = folder / f"{stem}.csv"
+    if group is not None:
+        path = folder / group / timestamp / f"{group}.csv"
     from control_core.slack import load_settings, post_message
 
     settings = load_settings(ROOT / ".env")
@@ -191,7 +197,7 @@ def collect_trial(raw, tendons, cycle_duration, cycles, args, *, number, label, 
     try:
         status = collect_local(
             raw, path, tendons, cycle_duration, cycles, args,
-            label=label, required_bodies=required_bodies,
+            label=label, required_bodies=required_bodies, run_id=timestamp if group is not None else None,
         )
         return status
     except KeyboardInterrupt:

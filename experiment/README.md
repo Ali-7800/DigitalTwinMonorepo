@@ -71,19 +71,22 @@ publisher to use `arm_tip` for the tip, `arm_base` for the base, and
 Run `python3 debug/watch_posture.py` to watch the same prefix on `/poses`.
 Pass `--name` to watch specific bodies.
 
-Both collectors accept `--name NAME` to append `_NAME` to the run folder
-and exported CSV basename. For example, `--name baseline` produces
-`exp1_<current_time>_baseline/` and `exp1_<current_time>_baseline.csv`.
-Use 1–80 ASCII letters, digits, hyphens, or underscores.
+Exp 1 groups recordings by tendon, peak force, dwell, increment, and cycle
+count. For example, `-N 0 -F 2.5 --dwell-s 0.5 --steps 25 -C 10` writes to
+`output/experiment/exp1_hysteresis-T0-F2_5-dw0_5-25steps-C10/<timestamp>/`.
+With `--step-kgf 0.2`, the increment token is `step0_2`. Single-tendon PID
+mode adds `-single`. An optional `--name baseline` adds `-baseline` to the
+parameter group. Names accept 1–80 ASCII letters, digits, hyphens, or underscores.
 
-The script writes `output/experiment/exp1_<current_time>.csv` on Spirob.
+The timestamp directory contains the raw run files and the exported CSV
+named after the parameter group.
 Each row contains one raw pose with its ROS timestamp,
 frame, cycle-relative elapsed time, and the latest available command and
 measured load for the selected tendon. Multiple bodies may share a ROS timestamp.
 The terminal shows the current cycle, target force, and measured load about
-once per second. Ctrl-C stops the trial and exports the samples already recorded. The sibling
-`exp1_<current_time>/` directory contains the raw run files and
-`diagnostics.png` for the full time series, plus `diagnostics_step_end.png`
+once per second. Ctrl-C stops the trial and exports the samples already recorded.
+The timestamp directory also contains `diagnostics.png` for the full time
+series, plus `diagnostics_step_end.png`
 with the last recorded pose and force samples within each completed hold.
 `diagnostics_hysteresis.png` plots hold-end posture against measured force
 for each tendon with a varying setpoint, with loading and unloading markers.
