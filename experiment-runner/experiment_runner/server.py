@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .hardware import Calibration, Hardware
 from .runner import Experiments, POSE_FIELDS
-from .table import MAX_CSV, TENDONS, parse_table
+from .table import CSV_SIZE_ERROR, MAX_CSV, TENDONS, parse_table
 
 
 def export(folder, mapping):
@@ -46,7 +46,7 @@ def handler(runner, mapping):
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= MAX_CSV:
-                    raise ValueError("Expected a CSV of at most 256 KiB")
+                    raise ValueError(CSV_SIZE_ERROR)
                 self.connection.settimeout(15)
                 raw = self.rfile.read(length)
                 if len(raw) != length:

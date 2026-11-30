@@ -6,7 +6,8 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 TENDONS = tuple(f"tendon_{i}" for i in range(1, 7))
-MAX_CSV = 256 * 1024
+MAX_CSV = 8 * 1024 * 1024
+CSV_SIZE_ERROR = f"Expected a nonempty CSV of at most {MAX_CSV // (1024 * 1024)} MiB."
 UNITS = {"force": {"N", "kgf"}, "displacement": {"mm"}}
 
 
@@ -39,7 +40,7 @@ def parse_table(raw, mode, unit, *, optional_tendons=False):
     if unit not in UNITS.get(mode, set()):
         raise ValueError("Choose force in N or kgf, or displacement in mm.")
     if not raw or len(raw) > MAX_CSV:
-        raise ValueError("Upload a CSV smaller than 256 KiB.")
+        raise ValueError(CSV_SIZE_ERROR)
     try:
         reader = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
         header = next(reader, [])
