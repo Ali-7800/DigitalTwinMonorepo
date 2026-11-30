@@ -141,7 +141,7 @@ preparation and rest history. Keep the arm untouched during the recorded
 recovery.
 
 ```sh
-.venv/bin/python -m experiment.exp3_creep_recovery -N 0 -F 1.0 --name T0_rep1
+.venv/bin/python -m experiment.exp3_creep_recovery -N 0 -F 1.0
 ```
 
 Each run changes the target for one motor, selected by `-N 0` through `-N 5`.
@@ -161,8 +161,9 @@ magnitude is 0.09 kgf/s.
 
 The table holds the force at the midpoint of each ramp interval, and
 commands the exact peak and preload at the respective leg endpoints.
-The default run takes 530 s. The overall limit is 600 s. If omitted, the run name includes the tendon,
-such as `exp3_<timestamp>_tendon_1`.
+The default run takes 530 s. The overall limit is 600 s.
+Exp 3 groups runs by tendon, peak force, baseline, hold, and recovery duration.
+An optional `--name` appends a suffix to the group.
 
 Fit the model separately for each channel using the measured tension history in
 `controls.csv` and the base-relative motion from `poses.csv`. Keep
@@ -181,8 +182,10 @@ source the ROS workspace on SpiRob. Copy **one trial line at a time** from
 [the Exp 3 command sheet](exp3_batch.sh). It lists four 530 s trials on T0:
 two at 1.0 kgf and two at 2.5 kgf. Run the reset line between trials.
 
-Each trial writes a timestamped CSV and raw bundle under
-`output/experiment/exp3_fit/T0/<force>/rep_<number>/`.
+The 1.0 kgf trials write to
+`output/experiment/exp3_creep-T0-F1_0-base30-hold180-rec300/<timestamp>/`.
+The 2.5 kgf trials use `F2_5`. Each timestamp directory holds the raw files,
+diagnostics, and the CSV named after the parameter group.
 
 ### Model-fitting CSVs from Exp 1
 

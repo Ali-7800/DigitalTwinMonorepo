@@ -161,7 +161,7 @@ def collect_local(raw, path, tendons, cycle_duration, cycles, args, *, label, re
 def add_collection_arguments(parser):
     parser.add_argument("--no-poses", action="store_true",
                         help="record forces without subscribing to mocap")
-    parser.add_argument("--name", help="Append a name to the run folder and CSV")
+    parser.add_argument("--name", help="Append a suffix to the experiment name")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "output" / "experiment",
                         help="Parent folder for the run directory and CSV")
     parser.add_argument("--config", type=Path,

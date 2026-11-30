@@ -70,11 +70,16 @@ def main(argv=None):
         parser.error(str(error))
 
     tendon = TENDONS[args.tendon]
-    if args.name is None:
-        args.name = tendon
+    baseline, hold, recovery = (
+        str(value).removesuffix(".0") for value in (args.baseline_s, args.hold_s, args.recovery_s)
+    )
+    group = f"exp3_creep-T{args.tendon}-F{args.force_kgf}-base{baseline}-hold{hold}-rec{recovery}"
+    group = group.replace(".", "_")
+    if args.name:
+        group += f"-{args.name}"
     return collect_trial(
         raw, (tendon,), duration, 1, args, number=3,
-        label=f"Exp 3 creep and recovery ({tendon})", required_bodies=("arm_base", "arm_tip"),
+        label=f"Exp 3 creep and recovery ({tendon})", required_bodies=("arm_base", "arm_tip"), group=group,
     )
 
 
