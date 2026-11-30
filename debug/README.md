@@ -112,3 +112,24 @@ load-cell force limits. On Linux, the terminal reports the recorder process's
 current resident memory (RSS) and CSV file size every five seconds.
 The same report shows when the latest `/poses` message arrived and the body
 names it contained, or says it is waiting for messages.
+
+## Motion capture delivery
+
+On the Pi, with Motive streaming and the ROS 2 mocap bridge running:
+
+```sh
+source ~/ros2_spirob_ws/install/setup.bash
+.venv/bin/python debug/check_mocap.py --duration 300
+```
+
+Run this during an experiment or with the rig idle. It uses the same ROS 2
+subscriber and pose validation as the experiment recorder. It reports the
+arrival rate, time to first pose, longest gap, dropout count, and final pose age
+for `arm_base` and `arm_tip`. Gaps over one second are printed with timestamps.
+The probe exits with status 1 for a missing body or a dropout after its first
+pose, including a dropout that continues through the end of the capture.
+Use `--bodies` or `--threshold` to override those defaults.
+
+This measures the full path to ROS `/poses`, including the bridge. It uses
+whichever Motive transport the bridge is configured for. Check that the bridge
+is configured for NatNet multicast if that is the path you want to measure.

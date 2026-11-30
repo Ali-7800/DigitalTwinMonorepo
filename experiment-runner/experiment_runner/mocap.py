@@ -3,7 +3,7 @@ import math
 import time
 
 
-def receive_poses(emit, stop, ready):
+def receive_poses(emit, stop, ready, *, node_name="spirob_experiment_recorder"):
     import rclpy
     from motion_capture_tracking_interfaces.msg import NamedPoseArray
     from rclpy.executors import SingleThreadedExecutor
@@ -12,7 +12,7 @@ def receive_poses(emit, stop, ready):
 
     context = rclpy.Context()
     rclpy.init(context=context, signal_handler_options=SignalHandlerOptions.NO)
-    node = rclpy.create_node("spirob_experiment_recorder", context=context)
+    node = rclpy.create_node(node_name, context=context)
     executor = SingleThreadedExecutor(context=context)
     executor.add_node(node)
 
