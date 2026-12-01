@@ -14,7 +14,20 @@ function vertex(axis, level) {
 
 function polygon(levels, color, fill) {
   context.beginPath();
-  levels.forEach((level, axis) => context.lineTo(...vertex(axis, level)));
+  const points = levels.map((level, axis) => vertex(axis, level));
+  if (fill) {
+    const inset = (point, neighbor) =>
+      point.map((coordinate, i) => coordinate + 0.12 * (neighbor[i] - coordinate));
+    points.forEach((point, axis) => {
+      const before = inset(point, points[(axis + 5) % 6]);
+      const after = inset(point, points[(axis + 1) % 6]);
+      if (axis === 0) context.moveTo(...before);
+      else context.lineTo(...before);
+      context.quadraticCurveTo(...point, ...after);
+    });
+  } else {
+    points.forEach(point => context.lineTo(...point));
+  }
   context.closePath();
   if (fill) {
     context.fillStyle = fill;

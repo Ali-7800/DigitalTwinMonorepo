@@ -34,6 +34,11 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 #force-graph{display:block;width:100%;max-width:28rem;margin:auto;touch-action:none}
 .force-settings{display:flex;flex-wrap:wrap;gap:.5rem 1rem}.force-settings label{flex:1;min-width:10rem}
 .force-settings input{display:block;width:100%;padding:0;accent-color:#225846}
+.force-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:.5rem 1rem}
+.force-legend span{display:inline-flex;align-items:center;gap:.4rem}
+.force-legend span::before{content:"";width:.9rem;height:.9rem;border:2px solid var(--line);background:var(--fill);border-radius:.2rem}
+.force-legend .target{--line:#225846;--fill:#22584622}
+.force-legend .measured{--line:#2269a2;--fill:#2269a222}
 </style>
 <main><header><strong>SpiRob</strong><h1>Debug board</h1>
 <div class="status"><span id="status" role="status">Connecting…</span><button id="stop" disabled>Stop tool</button></div>
@@ -52,7 +57,7 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 <label>Decay <output id="decay-value">0.10 kgf/s</output><input id="decay" type="range" min=".01" max="1" step=".01" value=".1"></label>
 </div>
 <canvas id="force-graph" width="480" height="480" aria-label="Six-motor force chart"></canvas>
-<p>Green target · Blue measured</p></div></section>
+<p class="force-legend"><span class="target">Target force</span><span class="measured">Measured force</span></p></div></section>
 </div>
 <p>Closing this page leaves the active tool running on the Pi.</p></main>
 <script src="/controls.js"></script>
