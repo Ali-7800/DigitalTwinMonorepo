@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpiRob · Debug board</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff2f0;color:#192c29;font:1rem/1.5 system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{border-bottom:2px solid #244b42;padding-bottom:1rem}
+h1{font-size:clamp(2rem,6vw,3rem);letter-spacing:-.05em;margin:.1rem 0}h2{font-size:1.25rem;margin:0}
+p{margin:.4rem 0 1rem;color:#43564f}section{background:white;border:1px solid #bac7c0;padding:1.2rem;margin:1rem 0;border-radius:.5rem}
+button,input,select{font:inherit;min-height:46px;border-radius:.3rem;padding:.5rem .8rem;border:1px solid #71857b}
+button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disabled{opacity:.48;cursor:default}
+#stop{background:#92372e}.status,.row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.row+.row{margin-top:1rem;border-top:1px solid #d5ddd8;padding-top:1rem}.row p{margin:0}
+fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem}
+label{display:grid;gap:.25rem}form button{margin-top:1rem}#error{color:#892e26}
+#runner::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#637069;margin-right:.45em}
+#runner[data-state=ready]::before{background:#247249}#runner[data-state=running]::before{background:#2269a2}
+#runner[data-state=paused]::before{background:#a46212}
+#wheel{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.4rem 0;margin:1rem auto;max-width:34rem}
+.station{grid-column:span 3;text-align:center;border:1px solid #bccac2;border-radius:.6rem;padding:.4rem .1rem}
+.station:nth-child(1){grid-area:1/2/2/5}.station:nth-child(2){grid-area:1/5/2/8}
+.station:nth-child(3){grid-area:2/6/3/9}.station:nth-child(4){grid-area:3/5/4/8}
+.station:nth-child(5){grid-area:3/2/4/5}.station:nth-child(6){grid-area:2/1/3/4}
+.station.current{outline:2px solid #225846}.station small,.station strong{display:block}
+.dial{touch-action:none;user-select:none;display:grid;place-items:center;width:4rem;height:4rem;margin:.3rem auto;border-radius:100%;background:conic-gradient(from 225deg,#225846 var(--angle,0deg),#dce4df 0 270deg,transparent 0)}
+.dial span{background:white;border-radius:50%;width:3rem;height:3rem;display:grid;place-items:center;font-weight:bold}
+.jog-buttons{display:flex;justify-content:center;gap:2px}.jog-buttons button{touch-action:none;user-select:none;min-width:40px;padding:.3rem}
+@media(max-width:370px){#visual{padding:.7rem}.jog-buttons button{min-width:36px}}
+</style>
+<main><header><strong>SpiRob</strong><h1>Debug board</h1>
+<div class="status"><span id="status" role="status">Connecting…</span><button id="stop" disabled>Stop tool</button></div>
+<div id="runner" role="status">Experiment runner · Checking…</div>
+<div id="error" role="alert"></div></header>
+<section id="visual" hidden><h2 id="mode"></h2><p id="guide"></p><div id="wheel"></div><strong id="selected"></strong></section>
+<section aria-label="Debug tools">
+<div class="row"><div><h2>PID Multi</h2><p>Adjust six tendon targets from 0 to 5 kgf.</p></div><button data-tool="pid" aria-label="Start PID Multi" disabled>Start</button></div>
+<div class="row"><div><h2>Visual winding</h2><p>Tap or hold to wind and unwind each motor.</p></div><button data-tool="jog" disabled>Start</button></div>
+<div class="row"><div><h2>Xbox controller</h2><p>Jog with the gamepad connected to the Pi.</p></div><button data-tool="xbox" aria-label="Start Xbox controller" disabled>Start</button></div>
+</section>
+<section><h2>Single-tendon force</h2><p>Select the wired motor and enter its verified limits. Each hold lasts 3 seconds, starting at 0.1 kgf. Higher targets finish with a return to 0.1 kgf.</p>
+<form><fieldset><label>Motor<select name="motor" required><option value="">Select motor</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+<label>Target (kgf)<input type="number" name="target" min="0" step="any" required></label>
+<label>Tension limit (kgf)<input type="number" name="limit" min="0.1" step="any" required></label>
+<label>Tightening limit (steps)<input type="number" name="steps" min="1" step="1" required></label></fieldset>
+<button id="apply" disabled>Run force trial</button></form></section>
+<p>Closing this page leaves the active tool running on the Pi.</p></main>
+<script src="/controls.js"></script>
+<script>
+const form=document.querySelector('form'), starts=document.querySelectorAll('[data-tool],#apply');
+const stopButton=document.querySelector('#stop'), statusLine=document.querySelector('#status'), errorLine=document.querySelector('#error');
+const names={pid:'PID Multi',jog:'Visual winding',xbox:'Xbox controller',force:'Force trial'};
+const runner=document.querySelector('#runner');
+function showRunner(state){
+  runner.dataset.state=state;
+  runner.textContent='Experiment runner · '+({ready:'Ready',running:'Experiment running',paused:'Paused — motors in use',unavailable:'Unavailable'}[state]);
+}
+let revision=0;
+async function update(path='/status',values={}){
+  const request=++revision;
+  try{
+    const options=path==='/status'?{}:{method:'POST',headers:{'X-Debug-Board':'1','Content-Type':'application/json'},body:JSON.stringify(values)};
+    const response=await fetch(path,options), state=await response.json();
+    if(request!==revision)return;
+    if(!response.ok)throw Error(state.error||'Request failed');
+    statusLine.textContent=!state.tool?'Idle':names[state.tool]+' · '+(state.running?(state.stopping?'Stopping':'Running'):(state.exit===0?'Finished':'Exited with code '+state.exit));
+    renderControls(state);
+    if(state.runner)showRunner(state.runner);
+    starts.forEach(button=>button.disabled=state.running||['running','paused'].includes(runner.dataset.state));
+    stopButton.disabled=!state.running||state.stopping;
+  }catch(error){
+    if(request!==revision)return;
+    errorLine.textContent=error.message;
+    if(path==='/status'){renderControls({});showRunner('unavailable');statusLine.textContent='Connection lost';starts.forEach(button=>button.disabled=true)}
+  }
+}
+function action(path,values){errorLine.textContent='';starts.forEach(button=>button.disabled=true);return update(path,values)}
+document.querySelectorAll('[data-tool]').forEach(button=>button.onclick=()=>action('/start',{tool:button.dataset.tool}));
+form.onsubmit=event=>{event.preventDefault();action('/start',{tool:'force',...Object.fromEntries(new FormData(form))})};
+stopButton.onclick=()=>action('/stop',{});
+async function poll(){await update();setTimeout(poll,visual.hidden?2000:400)}poll();
+</script></html>

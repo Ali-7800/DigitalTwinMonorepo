@@ -3,7 +3,7 @@ VENV ?= .venv
 SPIROB_USER ?= $(shell id -un)
 
 SYSTEMD_DIR := /etc/systemd/system
-PI_SERVICES := spirob-gpio spirob-mocap spirob-experiment
+PI_SERVICES := spirob-gpio spirob-mocap spirob-experiment spirob-debug-board
 PI_UNITS := $(addsuffix @$(SPIROB_USER).service,$(PI_SERVICES))
 PI_TEMPLATES := $(addprefix deploy/,$(addsuffix @.service,$(PI_SERVICES)))
 PI_UNIT_FILES := $(addprefix $(SYSTEMD_DIR)/,$(notdir $(PI_TEMPLATES)))

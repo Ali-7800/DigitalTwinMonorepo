@@ -152,7 +152,7 @@ def save_combined_plot(channels, plot_path):
     print(f"Saved plot to {plot_path}")
 
 
-def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DEFAULT_CONFIG, terminal=False):
+def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DEFAULT_CONFIG, terminal=False, live=None):
     from control_core import open_controller, safety_limits
 
     if motor is not None and motor not in range(6):
@@ -238,11 +238,15 @@ def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DE
             elapsed = now - start
             phase = min(int(elapsed / hold_s), len(schedule) - 1)
             target = schedule[phase]
-            if target != targets[selected[0]]:
+            if live is None and target != targets[selected[0]]:
                 for index in selected:
                     targets[index] = target
+            if live is not None:
+                live.update_targets(targets, tension_limit)
             controller.command(targets, True, min(end - now, 2 * TELEMETRY_INTERVAL))
             status = controller.pid_status()
+            if live is not None:
+                live.publish(targets, status)
             if recorder is not None:
                 recorder.sample(elapsed, now, controller.status())
             for index, channel in zip(selected, channels):
@@ -250,7 +254,7 @@ def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DE
                 channel.log_terms.append(terms)
                 channel.log_times.append(elapsed)
                 channel.log_measured.append(force)
-                channel.log_setpoints.append(target)
+                channel.log_setpoints.append(targets[index])
                 channel.log_outputs.append(speed)
             if terminal and phase == len(schedule) - 1:
                 motion = controller.status()
@@ -264,7 +268,7 @@ def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DE
             if now - last_print >= 0.2:
                 print("  |  ".join(
                     f"{channel.name}: force={channel.log_measured[-1]:.3f}kg "
-                    f"setpoint={target:g}kg output={channel.log_outputs[-1]:.1f} steps/s"
+                    f"setpoint={channel.log_setpoints[-1]:g}kg output={channel.log_outputs[-1]:.1f} steps/s"
                     for channel in channels
                 ))
                 last_print = now

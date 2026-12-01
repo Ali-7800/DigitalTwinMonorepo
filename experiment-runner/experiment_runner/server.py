@@ -34,11 +34,34 @@ def export(folder, mapping):
     return result
 
 
+HARDWARE_LOCK = Path.home() / ".spirob-experiment-hardware.lock"
+
+
 def handler(runner, mapping):
     busy = threading.Lock()
     order = tuple(mapping.index(i) for i in range(6))
 
     class Upload(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/status":
+                return self.send_error(404)
+            with HARDWARE_LOCK.open("a") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    state = "ready"
+                except BlockingIOError:
+                    state = "running" if busy.locked() else "paused"
+            body = json.dumps({"state": state}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_request(self, code="-", size="-"):
+            if self.path != "/status" or code != 200:
+                super().log_request(code, size)
+
         def do_POST(self):
             if self.path not in ("/run", "/run?unit=N", "/run?unit=kgf"):
                 self.send_error(400, "Use POST /run with an optional unit=N or unit=kgf")
@@ -57,14 +80,20 @@ def handler(runner, mapping):
                     self.send_error(409, "Experiment already running")
                     return
                 try:
-                    run, = runner.submit(table, raw, "LAN upload", 1, body_prefix="arm_")
-                    runner.worker.join()
-                    run = runner.get(run["id"])
-                    if run["status"] != "complete":
-                        self.log_error("Experiment %s %s: %r", run["id"], run["status"], run.get("error"))
-                        self.send_error(503, run["status"], run.get("error"))
-                        return
-                    result = export(runner.root / run["id"], mapping)
+                    with HARDWARE_LOCK.open("a") as lock:
+                        try:
+                            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            self.send_error(409, "Experiment runner paused: motors in use")
+                            return
+                        run, = runner.submit(table, raw, "LAN upload", 1, body_prefix="arm_")
+                        runner.worker.join()
+                        run = runner.get(run["id"])
+                        if run["status"] != "complete":
+                            self.log_error("Experiment %s %s: %r", run["id"], run["status"], run.get("error"))
+                            self.send_error(503, run["status"], run.get("error"))
+                            return
+                        result = export(runner.root / run["id"], mapping)
                 finally:
                     busy.release()
             except ValueError as error:
@@ -96,12 +125,10 @@ def main():
     from control_core import safety_limits
     pins = json.loads(Path(os.environ.get("SPIROB_PINS_CONFIG", "pins.json")).read_text())
     hardware = Hardware(Calibration.force_only(pins, safety_limits(pins)))
-    with (Path.home() / ".spirob-experiment-hardware.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        runner = Experiments(args.runs, hardware)
-        try:
-            with ThreadingHTTPServer((args.host, args.port), handler(runner, mapping)) as server:
-                runner.start_mocap()
-                server.serve_forever()
-        finally:
-            runner.close()
+    runner = Experiments(args.runs, hardware)
+    try:
+        with ThreadingHTTPServer((args.host, args.port), handler(runner, mapping)) as server:
+            runner.start_mocap()
+            server.serve_forever()
+    finally:
+        runner.close()
