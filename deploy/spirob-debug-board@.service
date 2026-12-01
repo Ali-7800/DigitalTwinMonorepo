@@ -1,13 +1,13 @@
 [Unit]
 Description=SpiRob debug board
-Wants=spirob-gpio@%i.service
-After=spirob-gpio@%i.service
+Wants=spirob-gpio@%i.service spirob-mocap@%i.service
+After=spirob-gpio@%i.service spirob-mocap@%i.service
 
 [Service]
 User=%i
 WorkingDirectory=/home/%i/spirob_py_code
 Environment=SDL_VIDEODRIVER=dummy
-ExecStart=/home/%i/spirob_py_code/.venv/bin/python debug-board/server.py
+ExecStart=/bin/bash -c 'source /home/%i/ros2_spirob_ws/install/setup.bash; exec .venv/bin/python debug-board/server.py'
 KillMode=mixed
 KillSignal=SIGINT
 TimeoutStopSec=30

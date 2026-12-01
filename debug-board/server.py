@@ -12,6 +12,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from posture import Posture
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 HARDWARE_LOCK = Path.home() / ".spirob-experiment-hardware.lock"
@@ -162,6 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/status":
             state = self.server.board.action("status", {})
             state["runner"] = runner_state()
+            state["posture"] = self.server.posture.snapshot()
             self.reply(200, json.dumps(state).encode())
         else:
             self.send_error(404)
@@ -194,9 +197,14 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     with ThreadingHTTPServer(("", 8010), Handler) as server:
         server.board = Board()
+        server.posture = Posture()
+        stop_posture = threading.Event()
+        threading.Thread(target=server.posture.listen, args=(stop_posture,), daemon=True).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             server.board.action("stop", {})
             if server.board.process:
                 server.board.process.wait()
+        finally:
+            stop_posture.set()

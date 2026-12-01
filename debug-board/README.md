@@ -34,3 +34,7 @@ zero on the Pi, even if the browser disconnects. Maximum defaults to 1.5 kgf
 with a 1–3 kgf slider. Decay defaults to 0.10 kgf/s and is adjustable from
 0.01 to 1.00 kgf/s. Green shows target force and blue shows measured force.
 Readings beyond the chart maximum reach the outer ring.
+
+**Watch posture** lists live `arm_*` bodies from ROS 2 `/poses` below the
+tool buttons. Each row shows position (x, y, z) in meters and quaternion
+(x, y, z, w). Bodies disappear after two seconds without an update.
