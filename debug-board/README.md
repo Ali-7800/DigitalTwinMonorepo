@@ -35,6 +35,6 @@ with a 1–3 kgf slider. Decay defaults to 0.10 kgf/s and is adjustable from
 0.01 to 1.00 kgf/s. Green shows target force and blue shows measured force.
 Readings beyond the chart maximum reach the outer ring.
 
-**Watch posture** lists live `arm_*` bodies from ROS 2 `/poses` below the
-tool buttons. The list refreshes at most once per second. Each row shows position (x, y, z) in meters and quaternion
-(x, y, z, w). Bodies disappear after two seconds without an update.
+**Watch posture** lists live `arm_*` body names from ROS 2 `/poses` below
+the tool buttons. The list refreshes at most once per second. Bodies disappear
+after two seconds without an update.

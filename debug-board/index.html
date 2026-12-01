@@ -42,9 +42,8 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 .pid-lock{font-size:.8rem;padding:.3rem}
 .pid-lock[aria-pressed=false]{background:white;color:#225846}
 #force-locks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
-#pose-list{list-style:none;padding:0;margin:.5rem 0 0;max-height:18rem;overflow:auto}
+#pose-list{list-style:none;padding:0;margin:.5rem 0 0}
 #pose-list li{border-top:1px solid #d5ddd8;padding:.45rem 0;overflow-wrap:anywhere}
-#pose-list small{display:block;font-variant-numeric:tabular-nums}
 </style>
 <main><header><strong>SpiRob</strong><h1>Debug board</h1>
 <div class="status"><span id="status" role="status">Connecting…</span><button id="stop" disabled>Stop tool</button></div>
@@ -89,20 +88,14 @@ function showPosture(posture) {
   const now = performance.now();
   if (posture && now - lastPostureRefresh < 1000) return;
   lastPostureRefresh = posture ? now : -Infinity;
-  const poses = Object.entries(posture?.poses ?? {});
+  const poses = Object.keys(posture?.poses ?? {});
   document.querySelector('#pose-status').textContent = !posture ? 'Connection lost'
     : posture.unavailable ? 'ROS 2 unavailable'
-    : poses.length ? 'Position (m) and quaternion' : 'Waiting for arm_* poses';
-  const rows = poses.map(([name, values]) => {
+    : poses.length ? '' : 'Waiting for arm_* poses';
+  document.querySelector('#pose-status').hidden = poses.length > 0;
+  const rows = poses.map(name => {
     const row = document.createElement('li');
-    const label = document.createElement('strong');
-    label.textContent = name;
-    row.append(label);
-    for (const coordinates of [values.slice(0, 3), values.slice(3)]) {
-      const line = document.createElement('small');
-      line.textContent = coordinates.map(value => value.toFixed(3)).join(', ');
-      row.append(line);
-    }
+    row.textContent = name;
     return row;
   });
   document.querySelector('#pose-list').replaceChildren(...rows);
