@@ -84,7 +84,11 @@ function showRunner(state){
   runner.dataset.state=state;
   runner.textContent='Experiment runner · '+({ready:'Ready',running:'Experiment running',paused:'Paused — motors in use',unavailable:'Unavailable'}[state]);
 }
+let lastPostureRefresh = -Infinity;
 function showPosture(posture) {
+  const now = performance.now();
+  if (posture && now - lastPostureRefresh < 1000) return;
+  lastPostureRefresh = posture ? now : -Infinity;
   const poses = Object.entries(posture?.poses ?? {});
   document.querySelector('#pose-status').textContent = !posture ? 'Connection lost'
     : posture.unavailable ? 'ROS 2 unavailable'

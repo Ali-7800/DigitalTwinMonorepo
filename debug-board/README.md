@@ -36,5 +36,5 @@ with a 1–3 kgf slider. Decay defaults to 0.10 kgf/s and is adjustable from
 Readings beyond the chart maximum reach the outer ring.
 
 **Watch posture** lists live `arm_*` bodies from ROS 2 `/poses` below the
-tool buttons. Each row shows position (x, y, z) in meters and quaternion
+tool buttons. The list refreshes at most once per second. Each row shows position (x, y, z) in meters and quaternion
 (x, y, z, w). Bodies disappear after two seconds without an update.
