@@ -39,6 +39,9 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 .force-legend span::before{content:"";width:.9rem;height:.9rem;border:2px solid var(--line);background:var(--fill);border-radius:.2rem}
 .force-legend .target{--line:#225846;--fill:#22584622}
 .force-legend .measured{--line:#2269a2;--fill:#2269a222}
+.pid-lock{font-size:.8rem;padding:.3rem}
+.pid-lock[aria-pressed=false]{background:white;color:#225846}
+#force-locks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
 </style>
 <main><header><strong>SpiRob</strong><h1>Debug board</h1>
 <div class="status"><span id="status" role="status">Connecting…</span><button id="stop" disabled>Stop tool</button></div>
@@ -51,13 +54,13 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 <div class="row"><div><h2>Visual winding</h2><p>Tap or hold to wind and unwind each motor.</p></div><button data-tool="jog" disabled>Start</button></div>
 <div class="row"><div><h2>Xbox controller</h2><p>Jog with the gamepad connected to the Pi.</p></div><button data-tool="xbox" aria-label="Start Xbox controller" disabled>Start</button></div>
 </section>
-<section id="visual" hidden><h2 id="mode"></h2><p id="guide"></p><button id="pid-lock" type="button" aria-pressed="true" hidden>PID lock</button><div id="wheel"></div><strong id="selected"></strong><div id="continuous" hidden>
+<section id="visual" hidden><h2 id="mode"></h2><p id="guide"></p><div id="wheel"></div><strong id="selected"></strong><div id="continuous" hidden>
 <div class="force-settings">
 <label>Maximum <output id="maximum-value">1.50 kgf</output><input id="maximum" type="range" min="1" max="3" step=".05" value="1.5"></label>
 <label>Decay <output id="decay-value">0.10 kgf/s</output><input id="decay" type="range" min=".01" max="1" step=".01" value=".1"></label>
 </div>
 <canvas id="force-graph" width="480" height="480" aria-label="Six-motor force chart"></canvas>
-<p class="force-legend"><span class="target">Target force</span><span class="measured">Measured force</span></p></div></section>
+<div id="force-locks" role="group" aria-label="Motor PID locks"></div><p class="force-legend"><span class="target">Target force</span><span class="measured">Measured force</span></p></div></section>
 </div>
 <p>Closing this page leaves the active tool running on the Pi.</p></main>
 <script src="/controls.js"></script>

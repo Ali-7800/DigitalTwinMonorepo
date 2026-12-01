@@ -86,7 +86,7 @@ class Board:
                 if "locked" in values:
                     if self.tool not in ("pid", "continuous") or values["locked"] not in ("true", "false"):
                         raise ValueError("Invalid PID lock setting.")
-                    message = values["locked"] == "true"
+                    message = [motor, values["locked"] == "true"]
                 elif self.tool == "continuous":
                     maximum = float(values["maximum"])
                     decay = float(values["decay"])

@@ -14,7 +14,7 @@ class Live:
         self.channel = channel
         self.channel.setblocking(False)
         self.last_report = 0
-        self.locked = True
+        self.locked = [True] * 6
 
     def messages(self):
         while True:
@@ -25,17 +25,17 @@ class Live:
 
     def force_messages(self):
         for message in self.messages():
-            if isinstance(message, bool):
-                self.locked = message
-            elif self.locked:
+            if len(message) == 2 and isinstance(message[1], bool):
+                self.locked[message[0]] = message[1]
+            else:
                 yield message
 
     def command_targets(self, targets):
-        return targets if self.locked else [None] * len(targets)
+        return [target if locked else None for target, locked in zip(targets, self.locked)]
 
     def update_targets(self, targets, limit):
         for motor, target in self.force_messages():
-            if 0 <= target <= 5 and target < limit:
+            if self.locked[motor] and 0 <= target <= 5 and target < limit:
                 targets[motor] = target
 
     def report(self, values):
@@ -80,7 +80,7 @@ class Continuous(Live):
                 continue
             self.maximum, self.decay = maximum, decay
             for motor, level in enumerate(levels):
-                targets[motor] = min(targets[motor], maximum) if level == -1 else level * maximum
+                targets[motor] = min(targets[motor], maximum) if level == -1 or not self.locked[motor] else level * maximum
 
     def publish(self, targets, status):
         self.report({"targets": targets, "loads": [row[0] for row in status],

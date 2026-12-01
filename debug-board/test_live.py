@@ -51,12 +51,12 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(targets, [1, 0, 0.25, 0, 0, 0])
 
 
-    def test_pid_lock_disengages_all_channels(self):
+    def test_pid_lock_disengages_only_selected_channel(self):
         targets = [0.1] * 6
-        self.send(False)
+        self.send([0, False])
         self.send([0, 5])
         self.live.update_targets(targets, 10)
-        self.assertEqual(self.live.command_targets(targets), [None] * 6)
-        self.send(True)
+        self.assertEqual(self.live.command_targets(targets), [None] + [0.1] * 5)
+        self.send([0, True])
         self.live.update_targets(targets, 10)
         self.assertEqual(self.live.command_targets(targets), [0.1] * 6)

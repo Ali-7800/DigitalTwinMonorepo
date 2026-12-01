@@ -5,7 +5,7 @@ const maximumInput = document.querySelector('#maximum');
 const decayInput = document.querySelector('#decay');
 const touches = new Map();
 const center = 240, radius = 180;
-let forceSession, motorOrder, pending = false, changed = false;
+let forceSession, motorOrder, motorLocks, pending = false, changed = false;
 
 function vertex(axis, level) {
   const angle = axis * Math.PI / 3;
@@ -66,11 +66,15 @@ function recordTouch(event) {
   const x = (event.clientX - box.left) * graph.width / box.width - center;
   const y = (event.clientY - box.top) * graph.height / box.height - center;
   const axis = (Math.round(Math.atan2(x, -y) / (Math.PI / 3)) + 6) % 6;
+  if (motorLocks?.[motorOrder[axis]] !== true) {
+    touches.delete(event.pointerId);
+    return;
+  }
   touches.set(event.pointerId, [motorOrder[axis], Math.min(1, Math.hypot(x, y) / radius)]);
 }
 
 graph.onpointerdown = event => {
-  if (!forceSession || pidLock.getAttribute('aria-pressed') !== 'true' || event.button !== 0) return;
+  if (!forceSession || event.button !== 0) return;
   graph.setPointerCapture(event.pointerId);
   recordTouch(event);
   sendForce();
@@ -114,13 +118,18 @@ function renderContinuous(state, active) {
     return false;
   }
   const data = state.telemetry || {};
-  if (data.locked === false) touches.clear();
-  maximumInput.disabled = decayInput.disabled = data.locked !== true;
+  motorLocks = data.locked;
+  for (const [pointer, [motor]] of touches) {
+    if (motorLocks?.[motor] !== true) touches.delete(pointer);
+  }
+  maximumInput.disabled = decayInput.disabled = !data.targets;
+  const locks = document.querySelector('#force-locks');
   if (forceSession !== state.session) {
     touches.clear();
     changed = false;
     forceSession = state.session;
     motorOrder = state.motors;
+    locks.replaceChildren(...motorOrder.map(motor => makePidLock(motor, state.session)));
     session = null;
     document.querySelector('#mode').textContent = 'Continuous interaction';
     document.querySelector('#guide').textContent = 'Touch near a motor spoke to set its target. Farther from center means more force. Release to let the target decay.';
@@ -129,6 +138,7 @@ function renderContinuous(state, active) {
     if (!changed && !pending && document.activeElement !== input) input.value = value;
     input.oninput();
   }
+  motorOrder.forEach((motor, axis) => updatePidLock(locks.children[axis], motorLocks?.[motor], 'M' + motor + ' · '));
   drawForce(data);
   return true;
 }
