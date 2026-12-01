@@ -83,7 +83,11 @@ class Board:
                 motor = int(values["motor"])
                 if motor not in range(6):
                     raise ValueError("Choose motor 0 through 5.")
-                if self.tool == "continuous":
+                if "locked" in values:
+                    if self.tool not in ("pid", "continuous") or values["locked"] not in ("true", "false"):
+                        raise ValueError("Invalid PID lock setting.")
+                    message = values["locked"] == "true"
+                elif self.tool == "continuous":
                     maximum = float(values["maximum"])
                     decay = float(values["decay"])
                     levels = [float(level) for level in values["levels"].split(",")]

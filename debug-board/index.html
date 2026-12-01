@@ -46,7 +46,7 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 <div class="row"><div><h2>Visual winding</h2><p>Tap or hold to wind and unwind each motor.</p></div><button data-tool="jog" disabled>Start</button></div>
 <div class="row"><div><h2>Xbox controller</h2><p>Jog with the gamepad connected to the Pi.</p></div><button data-tool="xbox" aria-label="Start Xbox controller" disabled>Start</button></div>
 </section>
-<section id="visual" hidden><h2 id="mode"></h2><p id="guide"></p><div id="wheel"></div><strong id="selected"></strong><div id="continuous" hidden>
+<section id="visual" hidden><h2 id="mode"></h2><p id="guide"></p><button id="pid-lock" type="button" aria-pressed="true" hidden>PID lock</button><div id="wheel"></div><strong id="selected"></strong><div id="continuous" hidden>
 <div class="force-settings">
 <label>Maximum <output id="maximum-value">1.50 kgf</output><input id="maximum" type="range" min="1" max="3" step=".05" value="1.5"></label>
 <label>Decay <output id="decay-value">0.10 kgf/s</output><input id="decay" type="range" min=".01" max="1" step=".01" value=".1"></label>

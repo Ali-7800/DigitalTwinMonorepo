@@ -57,7 +57,7 @@ function recordTouch(event) {
 }
 
 graph.onpointerdown = event => {
-  if (!forceSession || event.button !== 0) return;
+  if (!forceSession || pidLock.getAttribute('aria-pressed') !== 'true' || event.button !== 0) return;
   graph.setPointerCapture(event.pointerId);
   recordTouch(event);
   sendForce();
@@ -101,6 +101,8 @@ function renderContinuous(state, active) {
     return false;
   }
   const data = state.telemetry || {};
+  if (data.locked === false) touches.clear();
+  maximumInput.disabled = decayInput.disabled = data.locked !== true;
   if (forceSession !== state.session) {
     touches.clear();
     changed = false;

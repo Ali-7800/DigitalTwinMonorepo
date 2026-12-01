@@ -14,6 +14,7 @@ class Live:
         self.channel = channel
         self.channel.setblocking(False)
         self.last_report = 0
+        self.locked = True
 
     def messages(self):
         while True:
@@ -22,8 +23,18 @@ class Live:
             except BlockingIOError:
                 return
 
+    def force_messages(self):
+        for message in self.messages():
+            if isinstance(message, bool):
+                self.locked = message
+            elif self.locked:
+                yield message
+
+    def command_targets(self, targets):
+        return targets if self.locked else [None] * len(targets)
+
     def update_targets(self, targets, limit):
-        for motor, target in self.messages():
+        for motor, target in self.force_messages():
             if 0 <= target <= 5 and target < limit:
                 targets[motor] = target
 
@@ -31,7 +42,7 @@ class Live:
         now = time.monotonic()
         if now - self.last_report >= 0.2:
             try:
-                self.channel.send(json.dumps(dict(values, stamp=now), allow_nan=False).encode())
+                self.channel.send(json.dumps(dict(values, stamp=now, locked=self.locked), allow_nan=False).encode())
                 self.last_report = now
             except BlockingIOError:
                 pass
@@ -64,7 +75,7 @@ class Continuous(Live):
         elapsed = 0 if self.last_update is None else now - self.last_update
         self.last_update = now
         targets[:] = [max(0, target - self.decay * elapsed) for target in targets]
-        for maximum, decay, levels, issued in self.messages():
+        for maximum, decay, levels, issued in self.force_messages():
             if now - issued > 0.25 or maximum >= limit:
                 continue
             self.maximum, self.decay = maximum, decay

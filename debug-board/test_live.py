@@ -49,3 +49,14 @@ class LiveTest(unittest.TestCase):
         with patch("live.time.monotonic", return_value=15):
             self.live.update_targets(targets, 5)
         self.assertEqual(targets, [1, 0, 0.25, 0, 0, 0])
+
+
+    def test_pid_lock_disengages_all_channels(self):
+        targets = [0.1] * 6
+        self.send(False)
+        self.send([0, 5])
+        self.live.update_targets(targets, 10)
+        self.assertEqual(self.live.command_targets(targets), [None] * 6)
+        self.send(True)
+        self.live.update_targets(targets, 10)
+        self.assertEqual(self.live.command_targets(targets), [0.1] * 6)

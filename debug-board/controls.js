@@ -91,7 +91,24 @@ function makeJog(motor) {
   return group;
 }
 
+const pidLock = document.querySelector('#pid-lock');
+let lockPending = false;
+pidLock.onclick = async () => {
+  lockPending = true;
+  pidLock.disabled = true;
+  await sendControl(0, {locked:String(pidLock.getAttribute('aria-pressed') !== 'true')},
+                    forceSession || session);
+  lockPending = false;
+};
+
 function renderControls(state) {
+  const forceMode = state.running && !state.stopping && ['pid','continuous'].includes(state.tool);
+  const locked = state.telemetry?.locked;
+  pidLock.hidden = !forceMode;
+  pidLock.disabled = lockPending || typeof locked !== 'boolean';
+  pidLock.setAttribute('aria-pressed', String(locked === true));
+  pidLock.textContent = locked === false ? 'PID lock · Released' : 'PID lock · Holding';
+
   const active=state.running && !state.stopping && ['pid','jog','continuous'].includes(state.tool);
   visual.hidden=!active;
   if(renderContinuous(state,active))return;
@@ -119,7 +136,7 @@ function renderControls(state) {
     const i=Number(station.dataset.motor);
     const slider=station.querySelector('input');
     if(slider){
-      slider.disabled=!data.targets;
+      slider.disabled=!data.targets || data.locked === false;
       if(slider!==sliderDrag && data.targets)slider.value=data.targets[i];
       slider.nextSibling.textContent=data.targets?Number(slider.value).toFixed(2)+' kgf target':'Waiting for PID';
     }

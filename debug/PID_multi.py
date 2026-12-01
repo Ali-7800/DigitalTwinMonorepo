@@ -245,7 +245,8 @@ def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DE
                     targets[index] = target
             if live is not None:
                 live.update_targets(targets, tension_limit)
-            controller.command(targets, True, min(end - now, 2 * TELEMETRY_INTERVAL))
+            active_targets = targets if live is None else live.command_targets(targets)
+            controller.command(active_targets, True, min(end - now, 2 * TELEMETRY_INTERVAL))
             status = controller.pid_status()
             if live is not None:
                 live.publish(targets, status)
