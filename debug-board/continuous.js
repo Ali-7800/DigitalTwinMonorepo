@@ -61,16 +61,24 @@ function drawForce(data) {
   }
 }
 
+function spokeLevels(x, y) {
+  const sector = (Math.atan2(x, -y) / (Math.PI / 3) + 6) % 6;
+  const first = Math.floor(sector);
+  const fraction = sector - first;
+  return [first, (first + 1) % 6].map((axis, index) => {
+    const [tipX, tipY] = vertex(axis, 1);
+    const projection = (x * (tipX - center) + y * (tipY - center)) / radius ** 2;
+    // Fade the farther spoke near a sector boundary to keep dragging continuous.
+    const weight = Math.min(1, 2 * (index ? fraction : 1 - fraction));
+    return [axis, Math.max(0, Math.min(1, projection * weight))];
+  });
+}
+
 function recordTouch(event) {
   const box = graph.getBoundingClientRect();
   const x = (event.clientX - box.left) * graph.width / box.width - center;
   const y = (event.clientY - box.top) * graph.height / box.height - center;
-  const axis = (Math.round(Math.atan2(x, -y) / (Math.PI / 3)) + 6) % 6;
-  if (motorLocks?.[motorOrder[axis]] !== true) {
-    touches.delete(event.pointerId);
-    return;
-  }
-  touches.set(event.pointerId, [motorOrder[axis], Math.min(1, Math.hypot(x, y) / radius)]);
+  touches.set(event.pointerId, spokeLevels(x, y).map(([axis, level]) => [motorOrder[axis], level]));
 }
 
 graph.onpointerdown = event => {
@@ -79,7 +87,7 @@ graph.onpointerdown = event => {
   recordTouch(event);
   sendForce();
 };
-graph.onpointermove = event => { if (touches.has(event.pointerId)) recordTouch(event) };
+graph.onpointermove = event => { if (touches.has(event.pointerId) && graph.hasPointerCapture(event.pointerId)) recordTouch(event) };
 graph.onpointerup = graph.onpointercancel = graph.onlostpointercapture =
   event => touches.delete(event.pointerId);
 window.addEventListener('blur', () => touches.clear());
@@ -88,7 +96,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) touch
 async function sendForce() {
   if (!forceSession || pending || (!changed && !touches.size)) return;
   const levels = Array(6).fill(-1);
-  for (const [motor, level] of touches.values()) levels[motor] = Math.max(levels[motor], level);
+  for (const finger of touches.values()) {
+    for (const [motor, level] of finger) {
+      if (motorLocks?.[motor] === true && level > 0) levels[motor] = Math.max(levels[motor], level);
+    }
+  }
   pending = true;
   changed = false;
   const ok = await sendControl(0, {
@@ -119,9 +131,6 @@ function renderContinuous(state, active) {
   }
   const data = state.telemetry || {};
   motorLocks = data.locked;
-  for (const [pointer, [motor]] of touches) {
-    if (motorLocks?.[motor] !== true) touches.delete(pointer);
-  }
   maximumInput.disabled = decayInput.disabled = !data.targets;
   const locks = document.querySelector('#force-locks');
   if (forceSession !== state.session) {
@@ -132,7 +141,7 @@ function renderContinuous(state, active) {
     locks.replaceChildren(...motorOrder.map(motor => makePidLock(motor, state.session)));
     session = null;
     document.querySelector('#mode').textContent = 'Continuous interaction';
-    document.querySelector('#guide').textContent = 'Touch near a motor spoke to set its target. Farther from center means more force. Release to let the target decay.';
+    document.querySelector('#guide').textContent = 'Touch a spoke to set one motor, or between spokes to blend two. Farther from center means more force. Release to let the targets decay.';
   }
   for (const [input, value] of [[maximumInput, data.maximum ?? 1.5], [decayInput, data.decay ?? 0.1]]) {
     if (!changed && !pending && document.activeElement !== input) input.value = value;

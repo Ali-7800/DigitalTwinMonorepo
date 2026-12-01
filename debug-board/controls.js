@@ -97,19 +97,22 @@ function makePidLock(motor, id) {
   button.type = 'button';
   button.setAttribute('aria-label', 'Motor ' + motor + ' PID lock');
   button.onclick = async () => {
-    button.dataset.pending = 'true';
+    const requested = button.getAttribute('aria-pressed') !== 'true';
+    button.dataset.pending = String(requested);
     button.disabled = true;
-    await sendControl(motor, {locked:String(button.getAttribute('aria-pressed') !== 'true')}, id);
-    delete button.dataset.pending;
+    const ok = await sendControl(motor, {locked:String(requested)}, id);
+    if (!ok) delete button.dataset.pending;
+    else setTimeout(() => { delete button.dataset.pending }, 1500);
   };
   updatePidLock(button);
   return button;
 }
 
 function updatePidLock(button, locked, prefix = '') {
+  if (typeof locked === 'boolean' && button.dataset.pending === String(locked)) delete button.dataset.pending;
   button.disabled = Boolean(button.dataset.pending) || typeof locked !== 'boolean';
   button.setAttribute('aria-pressed', String(locked === true));
-  button.textContent = prefix + (locked === true ? 'Holding' : locked === false ? 'Released' : 'Waiting');
+  button.textContent = prefix + (locked === true ? 'Release PID' : locked === false ? 'Engage PID' : 'Waiting');
 }
 
 function renderControls(state) {
