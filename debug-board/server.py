@@ -18,7 +18,7 @@ HARDWARE_LOCK = Path.home() / ".spirob-experiment-hardware.lock"
 
 
 def command(tool):
-    if tool in ("pid", "jog"):
+    if tool in ("pid", "jog", "continuous"):
         return [sys.executable, "-u", str(HERE / "live.py"), tool]
     if tool == "xbox":
         return [sys.executable, "-u", str(ROOT / "debug" / "xbox_controller_6motors.py")]
@@ -57,7 +57,7 @@ class Board:
                     if self.channel:
                         self.channel.close()
                         self.channel = None
-                    if tool in ("pid", "jog"):
+                    if tool in ("pid", "jog", "continuous"):
                         self.force_limit = float(json.loads((ROOT / "pins.json").read_text())["max_force_kgf"])
                         parent, child = socket.socketpair(type=socket.SOCK_DGRAM)
                         try:
@@ -83,7 +83,16 @@ class Board:
                 motor = int(values["motor"])
                 if motor not in range(6):
                     raise ValueError("Choose motor 0 through 5.")
-                if self.tool == "pid":
+                if self.tool == "continuous":
+                    maximum = float(values["maximum"])
+                    decay = float(values["decay"])
+                    levels = [float(level) for level in values["levels"].split(",")]
+                    if not (1 <= maximum <= 3 and maximum < self.force_limit
+                            and 0.01 <= decay <= 1 and len(levels) == 6
+                            and all(level == -1 or 0 <= level <= 1 for level in levels)):
+                        raise ValueError("Invalid continuous force settings.")
+                    message = [maximum, decay, levels, time.monotonic()]
+                elif self.tool == "pid":
                     target = float(values["target"])
                     if not (0 <= target <= 5 and target < self.force_limit):
                         raise ValueError("Target must be 0–5 kgf and below the configured force limit.")
@@ -144,8 +153,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             self.reply(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
-        elif self.path == "/controls.js":
-            self.reply(200, (HERE / "controls.js").read_bytes(), "text/javascript")
+        elif self.path in ("/controls.js", "/continuous.js"):
+            self.reply(200, (HERE / self.path[1:]).read_bytes(), "text/javascript")
         elif self.path == "/status":
             state = self.server.board.action("status", {})
             state["runner"] = runner_state()

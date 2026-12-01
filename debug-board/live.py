@@ -54,18 +54,43 @@ class Live:
             time.sleep(0.01)
 
 
+class Continuous(Live):
+    maximum = 1.5
+    decay = 0.1
+    last_update = None
+
+    def update_targets(self, targets, limit):
+        now = time.monotonic()
+        elapsed = 0 if self.last_update is None else now - self.last_update
+        self.last_update = now
+        targets[:] = [max(0, target - self.decay * elapsed) for target in targets]
+        for maximum, decay, levels, issued in self.messages():
+            if now - issued > 0.25 or maximum >= limit:
+                continue
+            self.maximum, self.decay = maximum, decay
+            for motor, level in enumerate(levels):
+                targets[motor] = min(targets[motor], maximum) if level == -1 else level * maximum
+
+    def publish(self, targets, status):
+        self.report({"targets": targets, "loads": [row[0] for row in status],
+                     "maximum": self.maximum, "decay": self.decay})
+
+
 if __name__ == "__main__":
     with socket.socket(fileno=int(sys.argv[2])) as channel:
-        live = Live(channel)
-        if sys.argv[1] == "pid":
+        if sys.argv[1] in ("pid", "continuous"):
             from PID_multi import main
-            main(live=live)
+            if sys.argv[1] == "continuous":
+                main(live=Continuous(channel), initial_target=0,
+                     use_configured_tightening_limit=True)
+            else:
+                main(live=Live(channel))
         else:
             from control_core import open_manual_controller
             from xbox_controller_6motors import MAX_STEP_RATE
             motors = open_manual_controller(ROOT / "pins.json", max_rate=MAX_STEP_RATE)
             try:
-                live.jog(motors)
+                Live(channel).jog(motors)
             except KeyboardInterrupt:
                 pass
             finally:

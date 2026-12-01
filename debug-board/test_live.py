@@ -4,7 +4,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from live import Live
+from live import Continuous, Live
 
 
 class LiveTest(unittest.TestCase):
@@ -36,3 +36,16 @@ class LiveTest(unittest.TestCase):
             self.live.jog(motors)
         self.assertEqual([call.args for call in motors.manual_command.call_args_list],
                          [(3, 800, 124), (3, 0)])
+
+
+    def test_continuous_multitouch_decay_and_stale_input(self):
+        self.live = Continuous(self.live.channel)
+        targets = [0.0] * 6
+        self.send([1.5, 0.1, [1, -1, 0.5, -1, -1, -1], 10])
+        with patch("live.time.monotonic", return_value=10):
+            self.live.update_targets(targets, 5)
+        self.assertEqual(targets, [1.5, 0, 0.75, 0, 0, 0])
+        self.send([3, 0.1, [1] * 6, 10])
+        with patch("live.time.monotonic", return_value=15):
+            self.live.update_targets(targets, 5)
+        self.assertEqual(targets, [1, 0, 0.25, 0, 0, 0])

@@ -152,7 +152,8 @@ def save_combined_plot(channels, plot_path):
     print(f"Saved plot to {plot_path}")
 
 
-def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DEFAULT_CONFIG, terminal=False, live=None):
+def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DEFAULT_CONFIG, terminal=False, live=None, initial_target=0.1,
+         use_configured_tightening_limit=False):
     from control_core import open_controller, safety_limits
 
     if motor is not None and motor not in range(6):
@@ -168,13 +169,14 @@ def main(motor=None, *, skip_motor=None, tuning=None, duration_s=None, config=DE
     force_limit, max_rate = safety_limits(settings)
     overrides = tuning or {}
     selected = tuple(index for index in range(6) if index != skip_motor) if motor is None else (motor,)
-    schedule = tuple(overrides.get("setpoint_schedule", [0.1]))
+    schedule = tuple(overrides.get("setpoint_schedule", [initial_target]))
     if not schedule or (len(schedule) > 1 and duration_s is None):
         raise ValueError("A multi-target schedule requires a finite trial duration")
     target = schedule[0]
     hold_s = math.inf if duration_s is None else duration_s / len(schedule)
     tension_limit = overrides.get("max_tension_kg")
-    tightening_limit = overrides.get("max_tightening_steps")
+    tightening_limit = (settings["max_tightening_steps"] if use_configured_tightening_limit
+                        else overrides.get("max_tightening_steps"))
     if tension_limit is None:
         tension_limit = force_limit
     if not 0 < tension_limit <= force_limit:

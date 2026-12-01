@@ -26,3 +26,11 @@ physical order: 0, 1, 4, 5, 3, 2. Targets persist until adjusted or the tool sto
 104-step jog, or hold to renew motion. Each renewal has a bounded step target,
 so losing the browser connection cannot sustain winding. Counts are relative
 to launch. As with the gamepad, manual mode does not monitor tendon force.
+
+**Continuous interaction** starts all six PID targets at zero. Touch near a
+motor spoke to set force from the center outward. Multiple fingers can set
+different motors at once. Releasing a finger lets its target decay toward
+zero on the Pi, even if the browser disconnects. Maximum defaults to 1.5 kgf
+with a 1–3 kgf slider. Decay defaults to 0.10 kgf/s and is adjustable from
+0.01 to 1.00 kgf/s. Green shows target force and blue shows measured force.
+Readings beyond the chart maximum reach the outer ring.

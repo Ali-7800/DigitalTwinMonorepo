@@ -92,8 +92,9 @@ function makeJog(motor) {
 }
 
 function renderControls(state) {
-  const active=state.running && !state.stopping && ['pid','jog'].includes(state.tool);
+  const active=state.running && !state.stopping && ['pid','jog','continuous'].includes(state.tool);
   visual.hidden=!active;
+  if(renderContinuous(state,active))return;
   if(!active){releaseJog();session=null;sliderDrag=null;return}
   if(state.session!==session){
     releaseJog();session=state.session;tool=state.tool;sliderDrag=null;
