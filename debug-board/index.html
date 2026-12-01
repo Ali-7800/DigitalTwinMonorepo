@@ -4,12 +4,14 @@
 <title>SpiRob · Debug board</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff2f0;color:#192c29;font:1rem/1.5 system-ui,sans-serif}
-main{max-width:46rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{border-bottom:2px solid #244b42;padding-bottom:1rem}
+main{max-width:70rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{border-bottom:2px solid #244b42;padding-bottom:1rem}
 h1{font-size:clamp(2rem,6vw,3rem);letter-spacing:-.05em;margin:.1rem 0}h2{font-size:1.25rem;margin:0}
 p{margin:.4rem 0 1rem;color:#43564f}section{background:white;border:1px solid #bac7c0;padding:1.2rem;margin:1rem 0;border-radius:.5rem}
 button,input,select{font:inherit;min-height:46px;border-radius:.3rem;padding:.5rem .8rem;border:1px solid #71857b}
 button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disabled{opacity:.48;cursor:default}
 #stop{background:#92372e}.status,.row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.workspace{display:grid;grid-template-columns:minmax(14rem,19rem) minmax(0,1fr);gap:1rem;align-items:start}
+@media(max-width:680px){.workspace{grid-template-columns:minmax(0,1fr);gap:0}}
 .row+.row{margin-top:1rem;border-top:1px solid #d5ddd8;padding-top:1rem}.row p{margin:0}
 #error{color:#892e26}
 #runner::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#637069;margin-right:.45em}
@@ -23,9 +25,9 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 .station.current{outline:2px solid #225846}.station small,.station strong{display:block}
 #visual{-webkit-user-select:none;user-select:none}
 #visual button{-webkit-touch-callout:none}
-#wheel.sliders{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
-#wheel.sliders .station{grid-area:auto;padding:.5rem}
-.station input[type=range]{width:100%;padding:0;accent-color:#225846;touch-action:pan-y}
+#wheel.sliders .station{padding:.4rem .25rem}
+#wheel.sliders small{font-size:.75rem}
+.station input[type=range]{width:100%;margin:0;padding:0;accent-color:#225846;touch-action:pan-y}
 .jog-buttons{display:flex;justify-content:center;gap:2px}.jog-buttons button{touch-action:none;user-select:none;min-width:40px;padding:.3rem}
 @media(max-width:370px){#visual{padding:.7rem}.jog-buttons button{min-width:36px}}
 </style>
@@ -33,12 +35,14 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 <div class="status"><span id="status" role="status">Connecting…</span><button id="stop" disabled>Stop tool</button></div>
 <div id="runner" role="status">Experiment runner · Checking…</div>
 <div id="error" role="alert"></div></header>
-<section id="visual" hidden><h2 id="mode"></h2><p id="guide"></p><div id="wheel"></div><strong id="selected"></strong></section>
+<div class="workspace">
 <section aria-label="Debug tools">
 <div class="row"><div><h2>PID Multi</h2><p>Adjust six tendon targets from 0 to 5 kgf.</p></div><button data-tool="pid" aria-label="Start PID Multi" disabled>Start</button></div>
 <div class="row"><div><h2>Visual winding</h2><p>Tap or hold to wind and unwind each motor.</p></div><button data-tool="jog" disabled>Start</button></div>
 <div class="row"><div><h2>Xbox controller</h2><p>Jog with the gamepad connected to the Pi.</p></div><button data-tool="xbox" aria-label="Start Xbox controller" disabled>Start</button></div>
 </section>
+<section id="visual" hidden><h2 id="mode"></h2><p id="guide"></p><div id="wheel"></div><strong id="selected"></strong></section>
+</div>
 <p>Closing this page leaves the active tool running on the Pi.</p></main>
 <script src="/controls.js"></script>
 <script>
