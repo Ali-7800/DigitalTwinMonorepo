@@ -11,8 +11,7 @@ button,input,select{font:inherit;min-height:46px;border-radius:.3rem;padding:.5r
 button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disabled{opacity:.48;cursor:default}
 #stop{background:#92372e}.status,.row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 .row+.row{margin-top:1rem;border-top:1px solid #d5ddd8;padding-top:1rem}.row p{margin:0}
-fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem}
-label{display:grid;gap:.25rem}form button{margin-top:1rem}#error{color:#892e26}
+#error{color:#892e26}
 #runner::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#637069;margin-right:.45em}
 #runner[data-state=ready]::before{background:#247249}#runner[data-state=running]::before{background:#2269a2}
 #runner[data-state=paused]::before{background:#a46212}
@@ -22,8 +21,11 @@ label{display:grid;gap:.25rem}form button{margin-top:1rem}#error{color:#892e26}
 .station:nth-child(3){grid-area:2/6/3/9}.station:nth-child(4){grid-area:3/5/4/8}
 .station:nth-child(5){grid-area:3/2/4/5}.station:nth-child(6){grid-area:2/1/3/4}
 .station.current{outline:2px solid #225846}.station small,.station strong{display:block}
-.dial{touch-action:none;user-select:none;display:grid;place-items:center;width:4rem;height:4rem;margin:.3rem auto;border-radius:100%;background:conic-gradient(from 225deg,#225846 var(--angle,0deg),#dce4df 0 270deg,transparent 0)}
-.dial span{background:white;border-radius:50%;width:3rem;height:3rem;display:grid;place-items:center;font-weight:bold}
+#visual{-webkit-user-select:none;user-select:none}
+#visual button{-webkit-touch-callout:none}
+#wheel.sliders{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+#wheel.sliders .station{grid-area:auto;padding:.5rem}
+.station input[type=range]{width:100%;padding:0;accent-color:#225846;touch-action:pan-y}
 .jog-buttons{display:flex;justify-content:center;gap:2px}.jog-buttons button{touch-action:none;user-select:none;min-width:40px;padding:.3rem}
 @media(max-width:370px){#visual{padding:.7rem}.jog-buttons button{min-width:36px}}
 </style>
@@ -37,18 +39,12 @@ label{display:grid;gap:.25rem}form button{margin-top:1rem}#error{color:#892e26}
 <div class="row"><div><h2>Visual winding</h2><p>Tap or hold to wind and unwind each motor.</p></div><button data-tool="jog" disabled>Start</button></div>
 <div class="row"><div><h2>Xbox controller</h2><p>Jog with the gamepad connected to the Pi.</p></div><button data-tool="xbox" aria-label="Start Xbox controller" disabled>Start</button></div>
 </section>
-<section><h2>Single-tendon force</h2><p>Select the wired motor and enter its verified limits. Each hold lasts 3 seconds, starting at 0.1 kgf. Higher targets finish with a return to 0.1 kgf.</p>
-<form><fieldset><label>Motor<select name="motor" required><option value="">Select motor</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-<label>Target (kgf)<input type="number" name="target" min="0" step="any" required></label>
-<label>Tension limit (kgf)<input type="number" name="limit" min="0.1" step="any" required></label>
-<label>Tightening limit (steps)<input type="number" name="steps" min="1" step="1" required></label></fieldset>
-<button id="apply" disabled>Run force trial</button></form></section>
 <p>Closing this page leaves the active tool running on the Pi.</p></main>
 <script src="/controls.js"></script>
 <script>
-const form=document.querySelector('form'), starts=document.querySelectorAll('[data-tool],#apply');
+const starts=document.querySelectorAll('[data-tool]');
 const stopButton=document.querySelector('#stop'), statusLine=document.querySelector('#status'), errorLine=document.querySelector('#error');
-const names={pid:'PID Multi',jog:'Visual winding',xbox:'Xbox controller',force:'Force trial'};
+const names={pid:'PID Multi',jog:'Visual winding',xbox:'Xbox controller'};
 const runner=document.querySelector('#runner');
 function showRunner(state){
   runner.dataset.state=state;
@@ -75,7 +71,6 @@ async function update(path='/status',values={}){
 }
 function action(path,values){errorLine.textContent='';starts.forEach(button=>button.disabled=true);return update(path,values)}
 document.querySelectorAll('[data-tool]').forEach(button=>button.onclick=()=>action('/start',{tool:button.dataset.tool}));
-form.onsubmit=event=>{event.preventDefault();action('/start',{tool:'force',...Object.fromEntries(new FormData(form))})};
 stopButton.onclick=()=>action('/stop',{});
 async function poll(){await update();setTimeout(poll,visual.hidden?2000:400)}poll();
 </script></html>

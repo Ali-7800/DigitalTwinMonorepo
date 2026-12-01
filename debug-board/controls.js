@@ -1,6 +1,6 @@
 const visual = document.querySelector('#visual');
 const wheel = document.querySelector('#wheel');
-let session, tool, gesture, dialDrag;
+let session, tool, gesture, sliderDrag;
 
 function selectMotor(motor) {
   for(const node of wheel.children){
@@ -24,44 +24,20 @@ async function sendControl(motor, fields, id=session) {
   }
 }
 
-function showTarget(dial,value) {
-  dial.style.setProperty('--angle',(value*54)+'deg');
-  dial.setAttribute('aria-valuenow',value);
-  dial.setAttribute('aria-valuetext',value.toFixed(2)+' kgf');
-  dial.firstChild.textContent = value.toFixed(2);
+function makeSlider(motor) {
+  const slider = document.createElement('input');
+  Object.assign(slider, {type:'range', min:0, max:5, step:0.05, value:0.1, disabled:true});
+  slider.setAttribute('aria-label','Motor '+motor+' target in kgf');
+  slider.onpointerdown=()=>{sliderDrag=slider;selectMotor(motor)};
+  slider.oninput=()=>{
+    selectMotor(motor);
+    slider.nextSibling.textContent=Number(slider.value).toFixed(2)+' kgf target';
+  };
+  slider.onchange=()=>sendControl(motor,{target:slider.value});
+  return slider;
 }
-
-function makeDial(motor) {
-  const dial=document.createElement('div');
-  dial.className='dial';
-  dial.innerHTML='<span>—</span>';
-  dial.tabIndex=0;
-  for(const [name,value] of Object.entries({role:'slider','aria-label':'Motor '+motor+' target in kgf','aria-valuemin':0,'aria-valuemax':5}))
-    dial.setAttribute(name,value);
-  function preview(event) {
-    const box=dial.getBoundingClientRect();
-    const angle=Math.atan2(event.clientX-box.left-box.width/2,box.top+box.height/2-event.clientY)*180/Math.PI;
-    showTarget(dial, Math.max(0,Math.min(5,Math.round((angle+135)/270*100)/20)));
-  }
-  dial.onpointerdown=event=>{
-    if(dialDrag || event.button!==0)return;
-    dialDrag=dial;selectMotor(motor);dial.setPointerCapture(event.pointerId);preview(event);
-  };
-  dial.onpointermove=event=>{if(dialDrag===dial && dial.hasPointerCapture(event.pointerId))preview(event)};
-  dial.onpointerup=event=>{
-    if(dialDrag!==dial || !dial.hasPointerCapture(event.pointerId))return;
-    dialDrag=null;sendControl(motor,{target:dial.getAttribute('aria-valuenow')});
-  };
-  dial.onlostpointercapture=()=>{if(dialDrag===dial)dialDrag=null};
-  dial.onkeydown=event=>{
-    const value=Number(dial.getAttribute('aria-valuenow'));
-    const next={Home:0,End:5,ArrowUp:value+.05,ArrowRight:value+.05,ArrowDown:value-.05,ArrowLeft:value-.05}[event.key];
-    if(next===undefined)return;
-    event.preventDefault();selectMotor(motor);showTarget(dial,Math.max(0,Math.min(5,Math.round(next*20)/20)));
-    sendControl(motor,{target:dial.getAttribute('aria-valuenow')});
-  };
-  return dial;
-}
+window.addEventListener('pointerup',()=>{sliderDrag=null});
+window.addEventListener('pointercancel',()=>{sliderDrag=null});
 
 // Each renewal grants one bounded Xbox-sized jog, including when contact is lost.
 async function startJog(motor,direction) {
@@ -79,6 +55,12 @@ async function startJog(motor,direction) {
   if(gesture===press)gesture=null;
 }
 function releaseJog(){if(gesture)gesture.held=false}
+window.addEventListener('pointerup',releaseJog,true);
+window.addEventListener('pointercancel',releaseJog,true);
+window.addEventListener('touchend',releaseJog,true);
+window.addEventListener('touchcancel',releaseJog,true);
+window.addEventListener('pagehide',releaseJog);
+visual.addEventListener('selectstart',event=>event.preventDefault());
 window.addEventListener('blur',releaseJog);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseJog()});
 
@@ -91,10 +73,14 @@ function makeJog(motor) {
     button.setAttribute('aria-label',(direction===1?'Wind':'Unwind')+' motor '+motor);
     button.onpointerdown=event=>{
       if(event.button!==0 || gesture)return;
+      event.preventDefault();
       button.setPointerCapture(event.pointerId);startJog(motor,direction);
     };
+    button.onpointerup=releaseJog;
+    button.onpointercancel=releaseJog;
     button.onlostpointercapture=releaseJog;
-    button.oncontextmenu=event=>event.preventDefault();
+    button.onblur=releaseJog;
+    button.oncontextmenu=event=>{event.preventDefault();releaseJog()};
     button.onkeydown=event=>{
       if([' ','Enter'].includes(event.key)){event.preventDefault();if(!event.repeat)startJog(motor,direction)}
     };
@@ -108,18 +94,21 @@ function makeJog(motor) {
 function renderControls(state) {
   const active=state.running && !state.stopping && ['pid','jog'].includes(state.tool);
   visual.hidden=!active;
-  if(!active){releaseJog();session=null;dialDrag=null;return}
+  if(!active){releaseJog();session=null;sliderDrag=null;return}
   if(state.session!==session){
-    releaseJog();session=state.session;tool=state.tool;dialDrag=null;
+    releaseJog();session=state.session;tool=state.tool;sliderDrag=null;
     document.querySelector('#mode').textContent=tool==='pid'?'PID targets':'Manual winding';
-    document.querySelector('#guide').textContent=tool==='pid'?'Drag a dial and release to apply the target in kgf. The reading below each dial is measured tension.':'Tap + to wind or − to unwind. Hold for continuous motion. Counts are commanded steps since launch.';
+    document.querySelector('#guide').textContent=tool==='pid'?'Slide to set the target in kgf. Measured tension appears below the target.':'Tap + to wind or − to unwind. Hold for continuous motion. Counts are commanded steps since launch.';
+    wheel.classList.toggle('sliders',tool==='pid');
     wheel.replaceChildren();
-    for(const [index,i] of state.motors.entries()){
+    for(const i of state.motors){
       const station=document.createElement('div');
       station.className='station';
       station.dataset.motor=i;
-      station.innerHTML='<strong>T'+index+' · M'+i+'</strong>';
-      station.append(tool==='pid'?makeDial(i):makeJog(i),document.createElement('small'));
+      station.innerHTML='<strong>Motor '+i+'</strong>';
+      if(tool==='pid')station.append(makeSlider(i),document.createElement('small'));
+      else station.append(makeJog(i));
+      station.append(document.createElement('small'));
       wheel.append(station);
     }
     selectMotor(state.motors[0]);
@@ -127,8 +116,12 @@ function renderControls(state) {
   const data=state.telemetry||{};
   [...wheel.children].forEach(station=>{
     const i=Number(station.dataset.motor);
-    const dial=station.querySelector('.dial');
-    if(dial && dial!==dialDrag && data.targets)showTarget(dial,data.targets[i]);
+    const slider=station.querySelector('input');
+    if(slider){
+      slider.disabled=!data.targets;
+      if(slider!==sliderDrag && data.targets)slider.value=data.targets[i];
+      slider.nextSibling.textContent=data.targets?Number(slider.value).toFixed(2)+' kgf target':'Waiting for PID';
+    }
     station.lastChild.textContent=tool==='pid'?(data.loads?data.loads[i].toFixed(2)+' kgf':'— kgf'):(data.steps?data.steps[i]+' steps':'— steps');
   });
 }

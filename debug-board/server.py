@@ -1,9 +1,7 @@
 """Lightweight LAN launcher for the Pi's debug tools."""
-import configparser
 import fcntl
 import http.client
 import json
-import math
 import secrets
 import signal
 import socket
@@ -17,39 +15,19 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 HARDWARE_LOCK = Path.home() / ".spirob-experiment-hardware.lock"
-TOOLS = {"xbox": "xbox_controller_6motors.py",
-         "force": "PID_tune_motor.py"}
 
 
-def command(tool, values):
+def command(tool):
     if tool in ("pid", "jog"):
         return [sys.executable, "-u", str(HERE / "live.py"), tool]
-    if tool not in TOOLS:
-        raise ValueError("Unknown tool")
-    args = [sys.executable, "-u", str(ROOT / "debug" / TOOLS[tool])]
-    if tool == "force":
-        motor = int(values["motor"])
-        target = float(values["target"])
-        limit = float(values["limit"])
-        steps = int(values["steps"])
-        settings = json.loads((ROOT / "pins.json").read_text())
-        if motor not in range(6) or not math.isfinite(target) or not (
-            0 <= target < limit <= settings["max_force_kgf"] and limit > 0.1
-            and 0 < steps <= settings["max_tightening_steps"]
-        ):
-            raise ValueError("Check the motor, target and verified limits in pins.json.")
-        args += ["--motor", str(motor), "--target-kg", str(target),
-                 "--max-tension-kg", str(limit), "--max-tightening-steps", str(steps)]
-    return args
+    if tool == "xbox":
+        return [sys.executable, "-u", str(ROOT / "debug" / "xbox_controller_6motors.py")]
+    raise ValueError("Unknown tool")
 
 
 class Board:
     def __init__(self):
-        config = configparser.ConfigParser()
-        config.read(ROOT / "experiment-runner/experiment_runner/config.ini")
-        self.motors = list(map(int, config["actuation"]["motors"].split(",")))
-        if sorted(self.motors) != list(range(6)):
-            raise ValueError("Invalid tendon-to-motor mapping")
+        self.motors = [0, 1, 4, 5, 3, 2]
         self.channel = None
         self.session = None
         self.telemetry = {}
@@ -69,7 +47,7 @@ class Board:
                 if active:
                     raise RuntimeError("Stop the current tool before starting another.")
                 tool = values["tool"]
-                args = command(tool, values)
+                args = command(tool)
                 with HARDWARE_LOCK.open("a") as lock:
                     try:
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

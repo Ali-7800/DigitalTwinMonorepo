@@ -23,12 +23,9 @@ class BoardTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Motors in use"):
                 Board().action("start", {"tool": "pid"})
 
-    def test_force_limits(self):
-        fields = dict(motor="2", target="0.2", limit="0.5", steps="20")
-        self.assertIn("--max-tightening-steps", command("force", fields))
-        for change in (dict(target="nan"), dict(limit="0.2"), dict(steps="0"), dict(motor="6")):
-            with self.assertRaises(ValueError):
-                command("force", fields | change)
+    def test_removed_force_tool_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Unknown tool"):
+            command("force")
 
     def test_start_conflict_and_stop(self):
         board = Board()
