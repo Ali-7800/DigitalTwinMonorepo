@@ -6,6 +6,7 @@ const maximumInput = document.querySelector('#maximum');
 const decayInput = document.querySelector('#decay');
 const touches = new Map();
 const center = 240, radius = 180;
+const sqrt3 = Math.sqrt(3);
 let forceSession, motorOrder, motorLocks, pending = false, changed = false;
 
 function vertex(axis, level) {
@@ -79,13 +80,16 @@ function recordTouch(event) {
   const box = graph.getBoundingClientRect();
   const x = (event.clientX - box.left) * graph.width / box.width - center;
   const y = (event.clientY - box.top) * graph.height / box.height - center;
+  // A new touch must start inside the outer hexagon.
+  if (!touches.has(event.pointerId) &&
+      (Math.abs(x) > radius * sqrt3 / 2 || Math.abs(y) + Math.abs(x) / sqrt3 > radius)) return false;
   touches.set(event.pointerId, spokeLevels(x, y).map(([axis, level]) => [motorOrder[axis], level]));
+  return true;
 }
 
 graph.onpointerdown = event => {
-  if (!forceSession || event.button !== 0) return;
+  if (!forceSession || event.button !== 0 || !recordTouch(event)) return;
   graph.setPointerCapture(event.pointerId);
-  recordTouch(event);
   sendForce();
 };
 graph.onpointermove = event => { if (touches.has(event.pointerId) && graph.hasPointerCapture(event.pointerId)) recordTouch(event) };
