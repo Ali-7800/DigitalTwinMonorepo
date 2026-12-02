@@ -43,7 +43,7 @@ function drawForce(data) {
   const maximum = data.maximum ?? 1.5;
   context.clearRect(0, 0, graph.width, graph.height);
   context.lineWidth = 1;
-  for (let i = 1; i <= 4; i++) polygon(Array(6).fill(i / 4), '#a7bab1');
+  for (let i = 1; i < 4; i++) polygon(Array(6).fill(i / 4), '#a7bab1');
   motorOrder.forEach((motor, axis) => {
     context.beginPath();
     context.moveTo(center, center);
@@ -61,6 +61,8 @@ function drawForce(data) {
   ]) {
     if (values) polygon(motorOrder.map(motor => Math.max(0, Math.min(1, values[motor] / maximum))), line, fill);
   }
+  context.lineWidth = 2;
+  polygon(Array(6).fill(1), '#192c29');
 }
 
 function spokeLevels(x, y) {
@@ -146,7 +148,7 @@ function renderContinuous(state, active) {
     locks.replaceChildren(...motorOrder.map(motor => makePidLock(motor, state.session)));
     session = null;
     document.querySelector('#mode').textContent = 'Continuous interaction';
-    document.querySelector('#guide').textContent = 'Touch a spoke to set one motor, or between spokes to blend two. Farther from center means more force. Release to let the targets decay to the minimum.';
+    document.querySelector('#guide').textContent = 'Touch inside the outlined hexagon to set force. Touch a spoke for one motor or between spokes to blend two. Farther from center means more force. Release to let the targets decay to the minimum.';
   }
   for (const [input, value] of [[minimumInput, data.minimum ?? 0], [maximumInput, data.maximum ?? 1.5], [decayInput, data.decay ?? 0.1]]) {
     if (!changed && !pending && document.activeElement !== input) input.value = value;
