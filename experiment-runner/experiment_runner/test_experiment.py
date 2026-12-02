@@ -8,11 +8,34 @@ from pathlib import Path
 
 from .hardware import Calibration, Hardware
 from .runner import Experiments, POSE_FIELDS
+from .server import export
 from .table import parse_table
 
 HEADER = b"time_s,tendon_1,tendon_2,tendon_3,tendon_4,tendon_5,tendon_6\n"
 ZERO = b"0,0,0,0,0,0,0\n"
 EXAMPLE = HEADER + ZERO + b"0.15,2,0,0,0,0,0\n0.30,0,0,0,0,0,0\n"
+
+
+class ExportTest(unittest.TestCase):
+    def test_pose_aligned_motor_counts_follow_upload_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            with (folder / "poses.csv").open("w", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(POSE_FIELDS)
+                writer.writerows((time_s, *([0] * (len(POSE_FIELDS) - 1))) for time_s in (0, 1, 2))
+            (folder / "controls.csv").write_text(
+                "elapsed_s,tendon,setpoint,load_kgf,position_steps\n"
+                "1,tendon_3,2,1.5,-42\n1,tendon_1,,0.5,0\n3,tendon_3,3,2.5,-50\n"
+            )
+            with export(folder, (2, 0, 1, 3, 4, 5)).open(newline="") as stream:
+                before, aligned, later = csv.DictReader(stream)
+            self.assertEqual(before["tendon_1_position_steps"], "")
+            self.assertEqual(aligned["tendon_1_position_steps"], "-42")
+            self.assertEqual(aligned["tendon_1_load_kgf"], "1.5")
+            self.assertEqual(aligned["tendon_2_position_steps"], "0")
+            self.assertEqual(aligned["tendon_2_target_kgf"], "")
+            self.assertEqual(later["tendon_1_position_steps"], "-42")
 
 
 class TableTest(unittest.TestCase):

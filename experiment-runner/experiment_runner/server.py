@@ -21,16 +21,19 @@ def export(folder, mapping):
     with (folder / "poses.csv").open() as poses, (folder / "controls.csv").open() as controls, result.open("w", newline="") as out:
         writer = csv.writer(out)
         fields = ("target_kgf", "load_kgf", "sample_s")
-        writer.writerow([*POSE_FIELDS, *(f"{t}_{f}" for t in TENDONS for f in fields)])
+        writer.writerow([*POSE_FIELDS, *(f"{t}_{f}" for t in TENDONS for f in fields),
+                         *(f"{t}_position_steps" for t in TENDONS)])
         samples = csv.DictReader(controls)
         sample = next(samples, None)
         latest = {}
         for pose in csv.DictReader(poses):
             while sample and float(sample["elapsed_s"]) <= float(pose["elapsed_s"]):
-                latest[sample["tendon"]] = (sample["setpoint"], sample["load_kgf"], sample["elapsed_s"])
+                latest[sample["tendon"]] = sample
                 sample = next(samples, None)
+            channels = [latest.get(TENDONS[motor], {}) for motor in mapping]
             writer.writerow([*(pose[k] for k in POSE_FIELDS),
-                             *(v for motor in mapping for v in latest.get(TENDONS[motor], ("", "", "")))])
+                             *(row.get(k, "") for row in channels for k in ("setpoint", "load_kgf", "elapsed_s")),
+                             *(row.get("position_steps", "") for row in channels)])
     return result
 
 

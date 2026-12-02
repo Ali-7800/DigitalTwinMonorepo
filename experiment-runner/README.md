@@ -39,8 +39,11 @@ continues and the result CSV leaves the inactive target blank.
 
 For this service, one input unit commands one kgf, including when labeled N.
 The normal controller tension limit applies. Each result row contains an arm
-body pose and the latest preceding target, measured load and sample time for
-each input tendon. Empty fields mean no preceding control sample.
+body pose and, for each tendon, the target, measured load, sample time, and
+signed motor step count from the latest control sample at or before that pose.
+The download appends `tendon_1_position_steps` through `tendon_6_position_steps`
+in upload order. Counts track net step pulses since the server started.
+Telemetry fields are blank before the first control sample.
 Runs are saved under server-runs. To change wiring, copy the packaged
 experiment_runner/config.ini and pass its path with --config. The six motor
 IDs correspond to tendon_1 through tendon_6 in upload order.
