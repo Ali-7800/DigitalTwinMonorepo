@@ -1,14 +1,19 @@
 """Contract tests for table validation, durable trial playback, and hardware units."""
 import csv
+import io
+import json
+import struct
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from .hardware import Calibration, Hardware
 from .runner import Experiments, POSE_FIELDS
-from .server import export
+from .server import export, handler
 from .table import parse_table
 
 HEADER = b"time_s,tendon_1,tendon_2,tendon_3,tendon_4,tendon_5,tendon_6\n"
@@ -17,6 +22,46 @@ EXAMPLE = HEADER + ZERO + b"0.15,2,0,0,0,0,0\n0.30,0,0,0,0,0,0\n"
 
 
 class ExportTest(unittest.TestCase):
+    def test_upload_can_include_every_point_cloud_frame(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runner = Experiments(root / "runs")
+            update = runner.hardware.update
+            fields = [SimpleNamespace(name=axis, offset=offset, datatype=7, count=1)
+                      for axis, offset in zip("xyz", (0, 4, 8))]
+            header = SimpleNamespace(frame_id="world", stamp=SimpleNamespace(sec=2, nanosec=3))
+            cloud = SimpleNamespace(header=header, fields=fields, width=2, height=1, point_step=12,
+                                    row_step=24, is_bigendian=False, data=struct.pack("<6f", 1, 2, 3, 4, 5, 6))
+            empty = SimpleNamespace(**{**vars(cloud), "width": 0, "row_step": 0, "data": b""})
+
+            def update_with_clouds(*args):
+                if runner.point_clouds == []:
+                    runner.on_point_cloud(cloud)
+                    runner.on_point_cloud(empty)
+                return update(*args)
+
+            upload = handler(runner, tuple(range(6)))
+
+            def post(path):
+                request = SimpleNamespace(path=path, headers={"Content-Length": str(len(EXAMPLE))},
+                                          rfile=io.BytesIO(EXAMPLE), wfile=io.BytesIO(), connection=Mock(),
+                                          send_response=Mock(), send_header=Mock(), end_headers=Mock())
+                upload.do_POST(request)
+                request.send_response.assert_called_once_with(200)
+                return request.wfile.getvalue().decode()
+
+            with patch.object(runner.hardware, "update", side_effect=update_with_clouds), \
+                    patch("experiment_runner.server.HARDWARE_LOCK", root / "hardware.lock"), \
+                    patch("experiment_runner.diagnostics.save_diagnostics"):
+                rows = list(csv.DictReader(io.StringIO(post("/run?unit=N&all-points-clouds=1"))))
+                clouds = [row for row in rows if row["point_cloud_xyz_m"]]
+                self.assertTrue(any(row["body"] == "arm_tip" for row in rows))
+                self.assertEqual([json.loads(row["point_cloud_xyz_m"]) for row in clouds],
+                                 [[[1, 2, 3], [4, 5, 6]], []])
+                self.assertTrue(all(row["ros_stamp_ns"] == "2000000003" and not row["body"] for row in clouds))
+                self.assertNotIn("point_cloud_xyz_m", post("/run?unit=N").splitlines()[0])
+            runner.close()
+
     def test_pose_aligned_motor_counts_follow_upload_order(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

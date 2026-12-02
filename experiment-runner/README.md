@@ -32,6 +32,18 @@ Upload a table and save its result with:
 
     curl --fail-with-body --data-binary @spirob_force_actuation.csv 'http://<pi-lan-ip>:8000/run?unit=N' -o result.csv
 
+To also record every `/pointCloud` frame received during motion, add the
+`all-points-clouds=1` query flag:
+
+    curl --fail-with-body --data-binary @spirob_force_actuation.csv 'http://<pi-lan-ip>:8000/run?unit=N&all-points-clouds=1' -o result.csv
+
+Each cloud frame gets its own row with `elapsed_s`, `ros_stamp_ns`, and
+`frame`. The `point_cloud_xyz_m` cell contains a JSON array of XYZ triples
+in meters. An empty frame contains `[]`, and nonfinite coordinates
+are represented by `null`. Cloud rows have blank pose fields and use the same
+latest-control-sample alignment as pose rows. The Pi also saves
+`point_clouds.csv` with the cloud frames for that run.
+
 For an entire run, omit a tendon column to leave its motor idle. Keep the remaining
 columns in tendon order. An empty cell stops tension control for that tendon
 until its next numeric entry. Zero commands zero tension. Load monitoring

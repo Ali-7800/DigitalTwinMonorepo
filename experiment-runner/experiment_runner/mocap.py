@@ -1,9 +1,26 @@
 """Subscribe inside the Pi's ROS workspace and emit plain pose rows."""
 import math
+import struct
 import time
 
+POINT_FIELD_FLOAT32 = 7  # sensor_msgs/PointField.FLOAT32
 
-def receive_poses(emit, stop, ready, *, node_name="spirob_experiment_recorder"):
+
+def cloud_points(msg):
+    fields = {field.name: field for field in msg.fields}
+    if any(axis not in fields or fields[axis].datatype != POINT_FIELD_FLOAT32 or fields[axis].count != 1
+           for axis in "xyz"):
+        raise ValueError("Expected FLOAT32 XYZ fields on /pointCloud.")
+    offsets = [fields[axis].offset for axis in "xyz"]
+    unpack = struct.Struct(">f" if msg.is_bigendian else "<f").unpack_from
+    for row in range(msg.height):
+        for column in range(msg.width):
+            start = row * msg.row_step + column * msg.point_step
+            values = [unpack(msg.data, start + offset)[0] for offset in offsets]
+            yield [value if math.isfinite(value) else None for value in values]
+
+
+def receive_poses(emit, stop, ready, *, emit_cloud=None, node_name="spirob_experiment_recorder"):
     import rclpy
     from motion_capture_tracking_interfaces.msg import NamedPoseArray
     from rclpy.executors import SingleThreadedExecutor
@@ -28,6 +45,10 @@ def receive_poses(emit, stop, ready, *, node_name="spirob_experiment_recorder"):
 
     node.create_subscription(NamedPoseArray, "/poses", receive, qos_profile_sensor_data)
     try:
+        if emit_cloud is not None:
+            from sensor_msgs.msg import PointCloud2
+
+            node.create_subscription(PointCloud2, "/pointCloud", emit_cloud, qos_profile_sensor_data)
         while not stop.is_set():
             executor.spin_once(timeout_sec=0.1)
     finally:

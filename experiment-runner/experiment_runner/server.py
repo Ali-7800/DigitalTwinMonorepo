@@ -7,33 +7,44 @@ import json
 import os
 import shutil
 import threading
+from contextlib import nullcontext
 from dataclasses import replace
+from heapq import merge
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from .hardware import Calibration, Hardware
-from .runner import Experiments, POSE_FIELDS
+from .runner import CLOUD_FIELDS, Experiments, POSE_FIELDS
 from .table import CSV_SIZE_ERROR, MAX_CSV, TENDONS, parse_table
 
 
 def export(folder, mapping):
     result = folder / "result.csv"
-    with (folder / "poses.csv").open() as poses, (folder / "controls.csv").open() as controls, result.open("w", newline="") as out:
+    cloud_path = folder / "point_clouds.csv"
+    cloud_input = cloud_path.open(newline="") if cloud_path.is_file() else nullcontext()
+    with cloud_input as clouds, (folder / "poses.csv").open() as poses, \
+            (folder / "controls.csv").open() as controls, result.open("w", newline="") as out:
         writer = csv.writer(out)
         fields = ("target_kgf", "load_kgf", "sample_s")
+        cloud_columns = CLOUD_FIELDS[3:] if clouds is not None else ()
         writer.writerow([*POSE_FIELDS, *(f"{t}_{f}" for t in TENDONS for f in fields),
-                         *(f"{t}_position_steps" for t in TENDONS)])
+                         *(f"{t}_position_steps" for t in TENDONS), *cloud_columns])
         samples = csv.DictReader(controls)
         sample = next(samples, None)
         latest = {}
-        for pose in csv.DictReader(poses):
-            while sample and float(sample["elapsed_s"]) <= float(pose["elapsed_s"]):
+        rows = csv.DictReader(poses)
+        if clouds is not None:
+            rows = merge(rows, csv.DictReader(clouds), key=lambda row: float(row["elapsed_s"]))
+        for row in rows:
+            while sample and float(sample["elapsed_s"]) <= float(row["elapsed_s"]):
                 latest[sample["tendon"]] = sample
                 sample = next(samples, None)
             channels = [latest.get(TENDONS[motor], {}) for motor in mapping]
-            writer.writerow([*(pose[k] for k in POSE_FIELDS),
-                             *(row.get(k, "") for row in channels for k in ("setpoint", "load_kgf", "elapsed_s")),
-                             *(row.get("position_steps", "") for row in channels)])
+            writer.writerow([*(row.get(k, "") for k in POSE_FIELDS),
+                             *(channel.get(k, "") for channel in channels for k in ("setpoint", "load_kgf", "elapsed_s")),
+                             *(channel.get("position_steps", "") for channel in channels),
+                             *(row.get(k, "") for k in cloud_columns)])
     return result
 
 
@@ -66,10 +77,13 @@ def handler(runner, mapping):
                 super().log_request(code, size)
 
         def do_POST(self):
-            if self.path not in ("/run", "/run?unit=N", "/run?unit=kgf"):
-                self.send_error(400, "Use POST /run with an optional unit=N or unit=kgf")
-                return
             try:
+                url = urlsplit(self.path)
+                params = parse_qs(url.query, keep_blank_values=True)
+                if (url.path != "/run" or url.fragment or params.keys() - {"unit", "all-points-clouds"}
+                        or params.get("unit", ["N"]) not in (["N"], ["kgf"])
+                        or params.get("all-points-clouds", [""]) not in ([""], ["1"])):
+                    raise ValueError("Use POST /run with optional unit=N or unit=kgf and all-points-clouds=1")
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= MAX_CSV:
                     raise ValueError(CSV_SIZE_ERROR)
@@ -89,7 +103,8 @@ def handler(runner, mapping):
                         except BlockingIOError:
                             self.send_error(409, "Experiment runner paused: motors in use")
                             return
-                        run, = runner.submit(table, raw, "LAN upload", 1, body_prefix="arm_")
+                        run, = runner.submit(table, raw, "LAN upload", 1, body_prefix="arm_",
+                                             all_points_clouds="all-points-clouds" in params)
                         runner.worker.join()
                         run = runner.get(run["id"])
                         if run["status"] != "complete":
@@ -131,7 +146,7 @@ def main():
     runner = Experiments(args.runs, hardware)
     try:
         with ThreadingHTTPServer((args.host, args.port), handler(runner, mapping)) as server:
-            runner.start_mocap()
+            runner.start_mocap(subscribe_clouds=True)
             server.serve_forever()
     finally:
         runner.close()

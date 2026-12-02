@@ -17,6 +17,7 @@ from uuid import uuid4
 from .table import TENDONS
 
 POSE_FIELDS = ("elapsed_s", "ros_stamp_ns", "frame", "body", "x_m", "y_m", "z_m", "qx", "qy", "qz", "qw")
+CLOUD_FIELDS = (*POSE_FIELDS[:3], "point_cloud_xyz_m")
 CONTROL_FIELDS = ("elapsed_s", "tendon", "setpoint", "unit", "load_kgf", "position_steps", "output_steps_s")
 VIDEO_FILE = "webcam.mp4"
 logger = logging.getLogger(__name__)
@@ -66,6 +67,7 @@ class Experiments:
         self.mocap_stop = threading.Event()
         self.mocap_ready = threading.Event()
         self.poses = None
+        self.point_clouds = None
         self.pose_prefix = None
         self.last_pose = 0
         self.last_body_pose = {}
@@ -82,20 +84,27 @@ class Experiments:
                 write_json(path, run)
             self.runs[run["id"]] = run
 
-    def start_mocap(self):
+    def start_mocap(self, *, subscribe_clouds=False):
         if self.simulated or not self.record_poses:
             return
         from .mocap import receive_poses
 
         def listen():
             try:
-                receive_poses(self.on_pose, self.mocap_stop, self.mocap_ready)
+                receive_poses(self.on_pose, self.mocap_stop, self.mocap_ready,
+                              emit_cloud=self.on_point_cloud if subscribe_clouds else None)
             except Exception as error:
                 self.mocap_error = str(error)
                 self.mocap_ready.set()
 
         self.mocap_thread = threading.Thread(target=listen, name="mocap", daemon=True)
         self.mocap_thread.start()
+
+    def on_point_cloud(self, msg):
+        now = time.monotonic()
+        with self.lock:
+            if self.point_clouds is not None:
+                self.point_clouds.append((now, msg))
 
     def on_pose(self, now, stamp, frame, name, values):
         with self.lock:
@@ -122,7 +131,8 @@ class Experiments:
             write_json(self.root / run["id"] / "run.json", updated)
             run.update(updated)
 
-    def submit(self, table, raw, label, repeats, required_bodies=(), *, body_prefix=None, name=None, run_id=None):
+    def submit(self, table, raw, label, repeats, required_bodies=(), *, body_prefix=None, name=None, run_id=None,
+               all_points_clouds=False):
         if run_id is not None and (repeats != 1 or name or not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9]{6}", run_id)):
             raise ValueError("An explicit run ID must be a timestamp for a single unnamed trial.")
         with self.lock:
@@ -143,6 +153,8 @@ class Experiments:
                 (folder / "actuation.csv").write_bytes(raw)
                 run = dict(id=trial_id, batch=batch, sequence=sequence, trial=trial, label=label, table=table.response(),
                            simulated=self.simulated, created=datetime.now(timezone.utc).isoformat())
+                if all_points_clouds:
+                    run["all_points_clouds"] = True
                 self.mark(run, "queued")
                 self.runs[trial_id] = run
                 runs.append(run)
@@ -209,6 +221,7 @@ class Experiments:
         if self.record_poses and not self.simulated:
             self.check_required_bodies(required_bodies, time.monotonic(), body_prefix)
         folder = self.root / run["id"]
+        clouds = [] if run.get("all_points_clouds") else None
         pose_output = (folder / "poses.csv").open("w", newline="") if self.record_poses else nullcontext()
         with pose_output as pose_file, \
                 (folder / "controls.csv").open("w", newline="") as control_file:
@@ -232,6 +245,7 @@ class Experiments:
                 with self.lock:
                     self.pose_prefix = body_prefix
                     self.poses = queue
+                    self.point_clouds = clouds
                     self.pose_overrun = False
                     if not self.cancel.is_set():
                         self.mark(run, "running")
@@ -273,6 +287,7 @@ class Experiments:
             finally:
                 with self.lock:
                     self.poses = None
+                    self.point_clouds = None
                 try:
                     self.hardware.finish()
                 finally:
@@ -286,6 +301,18 @@ class Experiments:
                             self.drain(queue, start, end, pose_rows, latest)
                         csv.writer(pose_file).writerows(pose_rows)
                     csv.writer(control_file).writerows(control_rows)
+                    if clouds is not None:
+                        from .mocap import cloud_points
+
+                        with (folder / "point_clouds.csv").open("w", newline="") as cloud_file:
+                            writer = csv.writer(cloud_file)
+                            writer.writerow(CLOUD_FIELDS)
+                            for now, msg in clouds:
+                                if start <= now <= end:
+                                    header = msg.header
+                                    stamp = header.stamp.sec * 1_000_000_000 + header.stamp.nanosec
+                                    writer.writerow((now - start, stamp, header.frame_id,
+                                                     json.dumps(list(cloud_points(msg)), separators=(",", ":"))))
             if self.pose_overrun:
                 raise RuntimeError("Pose recorder could not keep up.")
 
