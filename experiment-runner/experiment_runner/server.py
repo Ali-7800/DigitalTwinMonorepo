@@ -27,7 +27,13 @@ def export(folder, mapping):
             (folder / "controls.csv").open() as controls, result.open("w", newline="") as out:
         writer = csv.writer(out)
         fields = ("target_kgf", "load_kgf", "sample_s")
-        cloud_columns = CLOUD_FIELDS[3:] if clouds is not None else ()
+        cloud_columns = []
+        cloud_field = CLOUD_FIELDS[-1]
+        if clouds is not None:
+            max_points = max((len(json.loads(row[cloud_field])) for row in csv.DictReader(clouds)), default=0)
+            clouds.seek(0)
+            cloud_columns = ["point_cloud_count",
+                             *(f"point_{index}_{axis}_m" for index in range(1, max_points + 1) for axis in "xyz")]
         writer.writerow([*POSE_FIELDS, *(f"{t}_{f}" for t in TENDONS for f in fields),
                          *(f"{t}_position_steps" for t in TENDONS), *cloud_columns])
         samples = csv.DictReader(controls)
@@ -41,10 +47,15 @@ def export(folder, mapping):
                 latest[sample["tendon"]] = sample
                 sample = next(samples, None)
             channels = [latest.get(TENDONS[motor], {}) for motor in mapping]
+            cloud_values = []
+            if cloud_field in row:
+                points = json.loads(row[cloud_field])
+                cloud_values = [len(points), *(coordinate for point in points for coordinate in point)]
+            cloud_values.extend([""] * (len(cloud_columns) - len(cloud_values)))
             writer.writerow([*(row.get(k, "") for k in POSE_FIELDS),
                              *(channel.get(k, "") for channel in channels for k in ("setpoint", "load_kgf", "elapsed_s")),
                              *(channel.get("position_steps", "") for channel in channels),
-                             *(row.get(k, "") for k in cloud_columns)])
+                             *cloud_values])
     return result
 
 

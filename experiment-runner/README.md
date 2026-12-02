@@ -37,12 +37,14 @@ To also record every `/pointCloud` frame received during motion, add the
 
     curl --fail-with-body --data-binary @spirob_force_actuation.csv 'http://<pi-lan-ip>:8000/run?unit=N&all-points-clouds=1' -o result.csv
 
-Each cloud frame gets its own row with `elapsed_s`, `ros_stamp_ns`, and
-`frame`. The `point_cloud_xyz_m` cell contains a JSON array of XYZ triples
-in meters. An empty frame contains `[]`, and nonfinite coordinates
-are represented by `null`. Cloud rows have blank pose fields and use the same
-latest-control-sample alignment as pose rows. The Pi also saves
-`point_clouds.csv` with the cloud frames for that run.
+Each cloud frame gets its own row with `elapsed_s`, `ros_stamp_ns`, `frame`,
+and `point_cloud_count`. Coordinates in meters occupy columns such as
+`point_1_x_m`, `point_1_y_m`, and `point_1_z_m`. The largest cloud in the run
+sets the number of columns. Shorter frames leave unused cells blank, and
+nonfinite coordinates leave their cells blank. Point numbers follow each
+frame's order. An empty cloud has a count of zero. Cloud rows have blank pose
+fields and use the same latest-control-sample alignment as pose rows. The Pi
+also saves `point_clouds.csv` with the cloud frames for that run.
 
 For an entire run, omit a tendon column to leave its motor idle. Keep the remaining
 columns in tendon order. An empty cell stops tension control for that tendon

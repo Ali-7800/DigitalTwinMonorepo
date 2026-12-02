@@ -1,7 +1,6 @@
 """Contract tests for table validation, durable trial playback, and hardware units."""
 import csv
 import io
-import json
 import struct
 import tempfile
 import threading
@@ -54,12 +53,14 @@ class ExportTest(unittest.TestCase):
                     patch("experiment_runner.server.HARDWARE_LOCK", root / "hardware.lock"), \
                     patch("experiment_runner.diagnostics.save_diagnostics"):
                 rows = list(csv.DictReader(io.StringIO(post("/run?unit=N&all-points-clouds=1"))))
-                clouds = [row for row in rows if row["point_cloud_xyz_m"]]
-                self.assertTrue(any(row["body"] == "arm_tip" for row in rows))
-                self.assertEqual([json.loads(row["point_cloud_xyz_m"]) for row in clouds],
-                                 [[[1, 2, 3], [4, 5, 6]], []])
+                clouds = [row for row in rows if row["point_cloud_count"]]
+                self.assertTrue(any(row["body"] == "arm_tip" and row["point_cloud_count"] == "" for row in rows))
+                columns = [f"point_{index}_{axis}_m" for index in (1, 2) for axis in "xyz"]
+                self.assertEqual([row["point_cloud_count"] for row in clouds], ["2", "0"])
+                self.assertEqual([[row[column] for column in columns] for row in clouds],
+                                 [["1.0", "2.0", "3.0", "4.0", "5.0", "6.0"], [""] * 6])
                 self.assertTrue(all(row["ros_stamp_ns"] == "2000000003" and not row["body"] for row in clouds))
-                self.assertNotIn("point_cloud_xyz_m", post("/run?unit=N").splitlines()[0])
+                self.assertNotIn("point_cloud_count", post("/run?unit=N").splitlines()[0])
             runner.close()
 
     def test_pose_aligned_motor_counts_follow_upload_order(self):
