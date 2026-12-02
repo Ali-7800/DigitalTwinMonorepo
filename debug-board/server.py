@@ -90,14 +90,15 @@ class Board:
                         raise ValueError("Invalid PID lock setting.")
                     message = [motor, values["locked"] == "true"]
                 elif self.tool == "continuous":
+                    minimum = float(values.get("minimum", 0))
                     maximum = float(values["maximum"])
                     decay = float(values["decay"])
                     levels = [float(level) for level in values["levels"].split(",")]
-                    if not (1 <= maximum <= 3 and maximum < self.force_limit
+                    if not (0 <= minimum <= 0.5 and 1 <= maximum <= 3 and maximum < self.force_limit
                             and 0.01 <= decay <= 1 and len(levels) == 6
                             and all(level == -1 or 0 <= level <= 1 for level in levels)):
                         raise ValueError("Invalid continuous force settings.")
-                    message = [maximum, decay, levels, time.monotonic()]
+                    message = [minimum, maximum, decay, levels, time.monotonic()]
                 elif self.tool == "pid":
                     target = float(values["target"])
                     if not (0 <= target <= 5 and target < self.force_limit):

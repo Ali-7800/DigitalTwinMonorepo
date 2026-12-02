@@ -1,6 +1,7 @@
 const forcePanel = document.querySelector('#continuous');
 const graph = document.querySelector('#force-graph');
 const context = graph.getContext('2d');
+const minimumInput = document.querySelector('#minimum');
 const maximumInput = document.querySelector('#maximum');
 const decayInput = document.querySelector('#decay');
 const touches = new Map();
@@ -104,14 +105,14 @@ async function sendForce() {
   pending = true;
   changed = false;
   const ok = await sendControl(0, {
-    maximum: maximumInput.value, decay: decayInput.value, levels: levels.join(',')
+    minimum: minimumInput.value, maximum: maximumInput.value, decay: decayInput.value, levels: levels.join(',')
   }, forceSession);
   pending = false;
   if (!ok) touches.clear();
 }
 setInterval(sendForce, 80);
 
-for (const [input, units] of [[maximumInput, 'kgf'], [decayInput, 'kgf/s']]) {
+for (const [input, units] of [[minimumInput, 'kgf'], [maximumInput, 'kgf'], [decayInput, 'kgf/s']]) {
   input.oninput = () => {
     document.querySelector('#' + input.id + '-value').value = Number(input.value).toFixed(2) + ' ' + units;
   };
@@ -131,7 +132,7 @@ function renderContinuous(state, active) {
   }
   const data = state.telemetry || {};
   motorLocks = data.locked;
-  maximumInput.disabled = decayInput.disabled = !data.targets;
+  minimumInput.disabled = maximumInput.disabled = decayInput.disabled = !data.targets;
   const locks = document.querySelector('#force-locks');
   if (forceSession !== state.session) {
     touches.clear();
@@ -141,9 +142,9 @@ function renderContinuous(state, active) {
     locks.replaceChildren(...motorOrder.map(motor => makePidLock(motor, state.session)));
     session = null;
     document.querySelector('#mode').textContent = 'Continuous interaction';
-    document.querySelector('#guide').textContent = 'Touch a spoke to set one motor, or between spokes to blend two. Farther from center means more force. Release to let the targets decay.';
+    document.querySelector('#guide').textContent = 'Touch a spoke to set one motor, or between spokes to blend two. Farther from center means more force. Release to let the targets decay to the minimum.';
   }
-  for (const [input, value] of [[maximumInput, data.maximum ?? 1.5], [decayInput, data.decay ?? 0.1]]) {
+  for (const [input, value] of [[minimumInput, data.minimum ?? 0], [maximumInput, data.maximum ?? 1.5], [decayInput, data.decay ?? 0.1]]) {
     if (!changed && !pending && document.activeElement !== input) input.value = value;
     input.oninput();
   }

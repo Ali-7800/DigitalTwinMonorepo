@@ -66,6 +66,7 @@ class Live:
 
 
 class Continuous(Live):
+    minimum = 0
     maximum = 1.5
     decay = 0.1
     last_update = None
@@ -74,17 +75,20 @@ class Continuous(Live):
         now = time.monotonic()
         elapsed = 0 if self.last_update is None else now - self.last_update
         self.last_update = now
-        targets[:] = [max(0, target - self.decay * elapsed) for target in targets]
-        for maximum, decay, levels, issued in self.force_messages():
+        targets[:] = [max(self.minimum, target - self.decay * elapsed) for target in targets]
+        for minimum, maximum, decay, levels, issued in self.force_messages():
             if now - issued > 0.25 or maximum >= limit:
                 continue
-            self.maximum, self.decay = maximum, decay
+            self.minimum, self.maximum, self.decay = minimum, maximum, decay
             for motor, level in enumerate(levels):
-                targets[motor] = min(targets[motor], maximum) if level == -1 or not self.locked[motor] else level * maximum
+                if level == -1 or not self.locked[motor]:
+                    targets[motor] = max(minimum, min(targets[motor], maximum))
+                else:
+                    targets[motor] = minimum + level * (maximum - minimum)
 
     def publish(self, targets, status):
         self.report({"targets": targets, "loads": [row[0] for row in status],
-                     "maximum": self.maximum, "decay": self.decay})
+                     "minimum": self.minimum, "maximum": self.maximum, "decay": self.decay})
 
 
 if __name__ == "__main__":
