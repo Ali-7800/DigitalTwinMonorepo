@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 
 from .hardware import Calibration, Hardware
 from .runner import Experiments, POSE_FIELDS
-from .server import export, handler
+from .server import export, handler, natnet_capture
 from .table import parse_table
 
 HEADER = b"time_s,tendon_1,tendon_2,tendon_3,tendon_4,tendon_5,tendon_6\n"
@@ -21,7 +21,20 @@ EXAMPLE = HEADER + ZERO + b"0.15,2,0,0,0,0,0\n0.30,0,0,0,0,0,0\n"
 
 
 class ExportTest(unittest.TestCase):
-    def test_upload_can_include_every_point_cloud_frame(self):
+    def test_natnet_requires_a_cloud_and_stops_the_receiver(self):
+        ready = Mock()
+        ready.wait.side_effect = [True, False]
+        process = Mock()
+        process.poll.return_value = None
+        with patch("experiment_runner.server.subprocess.Popen", return_value=process):
+            with natnet_capture(["receiver"], ready):
+                process.terminate.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "nonempty point cloud"):
+                with natnet_capture(["receiver"], ready):
+                    self.fail("capture should not start without a cloud")
+        self.assertEqual(process.terminate.call_count, 2)
+
+    def test_upload_pairs_one_fresh_cloud_with_all_bodies_in_a_pose_message(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             runner = Experiments(root / "runs")
@@ -33,11 +46,21 @@ class ExportTest(unittest.TestCase):
                                     row_step=24, is_bigendian=False, data=struct.pack("<6f", 1, 2, 3, 4, 5, 6))
             empty = SimpleNamespace(**{**vars(cloud), "width": 0, "row_step": 0, "data": b""})
 
-            def update_with_clouds(*args):
-                if runner.point_clouds == []:
-                    runner.on_point_cloud(cloud)
-                    runner.on_point_cloud(empty)
-                return update(*args)
+            tick = 0
+
+            def update_with_clouds(table, values, now, dt, end):
+                nonlocal tick
+                if runner.point_clouds is not None:
+                    tick += 1
+                    if tick == 2:
+                        with patch("experiment_runner.runner.time.monotonic", side_effect=[now - .004, now - .001]):
+                            runner.on_point_cloud(SimpleNamespace(**{**vars(cloud), "data": bytes(24)}))
+                            runner.on_point_cloud(cloud)
+                            runner.on_point_cloud(empty)
+                    if tick == 4:
+                        with patch("experiment_runner.runner.time.monotonic", return_value=now - .026):
+                            runner.on_point_cloud(cloud)
+                return update(table, values, now, dt, end)
 
             upload = handler(runner, tuple(range(6)))
 
@@ -54,13 +77,19 @@ class ExportTest(unittest.TestCase):
                     patch("experiment_runner.diagnostics.save_diagnostics"):
                 rows = list(csv.DictReader(io.StringIO(post("/run?unit=N&all-points-clouds=1"))))
                 clouds = [row for row in rows if row["point_cloud_count"]]
-                self.assertTrue(any(row["body"] == "arm_tip" and row["point_cloud_count"] == "" for row in rows))
                 columns = [f"point_{index}_{axis}_m" for index in (1, 2) for axis in "xyz"]
-                self.assertEqual([row["point_cloud_count"] for row in clouds], ["2", "0"])
+                self.assertEqual([row["point_cloud_count"] for row in clouds], ["2"])
                 self.assertEqual([[row[column] for column in columns] for row in clouds],
-                                 [["1.0", "2.0", "3.0", "4.0", "5.0", "6.0"], [""] * 6])
-                self.assertTrue(all(row["ros_stamp_ns"] == "2000000003" and not row["body"] for row in clouds))
-                self.assertNotIn("point_cloud_count", post("/run?unit=N").splitlines()[0])
+                                 [["1.0", "2.0", "3.0", "4.0", "5.0", "6.0"]])
+                matched, = clouds
+                self.assertEqual(matched["ros_stamp_ns"], "2000000003")
+                self.assertAlmostEqual(float(matched["cloud_minus_pose_s"]), -.001)
+                self.assertEqual({row["body"] for row in rows if row["body"] and
+                                  row["pose_sample_id"] == matched["pose_sample_id"]}, {"arm_tip", "arm_base"})
+                self.assertTrue(any(row["body"] and row["pose_sample_id"] != matched["pose_sample_id"] for row in rows))
+                plain_header = post("/run?unit=N").splitlines()[0]
+                self.assertNotIn("point_cloud_count", plain_header)
+                self.assertNotIn("pose_sample_id", plain_header)
             runner.close()
 
     def test_pose_aligned_motor_counts_follow_upload_order(self):
@@ -85,6 +114,14 @@ class ExportTest(unittest.TestCase):
 
 
 class TableTest(unittest.TestCase):
+    def test_sparse_force_upload_ignores_only_blank_spreadsheet_padding(self):
+        raw = b"time_s,tendon_6,,\n0,,,\n,,,\n0.5,2, ,\n1,0,,\n"
+        table = parse_table(raw, "force", "kgf", optional_tendons=True)
+        self.assertEqual(table.times, (0, 0.5, 1))
+        self.assertEqual(table.at(0.5), (None, None, None, None, None, 2))
+        with self.assertRaisesRegex(ValueError, "must match the CSV header"):
+            parse_table(raw.replace(b"2, ,", b"2,3,"), "force", "kgf", optional_tendons=True)
+
     def test_sparse_force_upload(self):
         raw = b"time_s,tendon_2,tendon_5\n0,1,\n1,,0\n2,,\n"
         table = parse_table(raw, "force", "kgf", optional_tendons=True)
@@ -203,6 +240,9 @@ class TableTest(unittest.TestCase):
             self.assertEqual(commands[-1][1], mode == "force")
             self.assertGreater(commands[-1][2], 0)
             self.assertLessEqual(commands[-1][2], .05)
+            now = time.monotonic()
+            hardware.update(table, table.at(.15), now, .02, now + 1)
+            self.assertEqual(commands[-1][2], .25)
             hardware.finish()
             self.assertEqual(commands[-1], "stop")
 
@@ -230,6 +270,7 @@ class RunnerTest(unittest.TestCase):
                 updates += 1
                 if updates == 2:
                     raise RuntimeError("Motion command expired")
+                time.sleep(.205)
                 return update(*args)
 
             def finish():
@@ -237,8 +278,22 @@ class RunnerTest(unittest.TestCase):
 
             experiment.hardware.update = fail_after_one_sample
             experiment.hardware.finish = finish
-            with self.assertRaisesRegex(RuntimeError, "Motion command expired"):
-                experiment.record(parse_table(EXAMPLE, "force", "N"), run, (), None)
+            table = parse_table(EXAMPLE.replace(b"0.30", b"1.30"), "force", "N")
+            with self.assertLogs("experiment_runner.runner", level="WARNING") as logs:
+                with self.assertRaisesRegex(RuntimeError, "Motion command expired"):
+                    experiment.record(table, run, (), None)
+            self.assertIn("longest update gap", logs.output[0])
+            experiment.mark(run, "failed", "Motion command expired")
+            restored = Experiments(folder).get(run["id"])
+            first, expired = restored["control_timing"]
+            self.assertIsNone(first["update_gap_s"])
+            self.assertGreaterEqual(first["pose_drain_s"], 0)
+            self.assertGreaterEqual(first["preview_s"], 0)
+            self.assertTrue(expired["expired"])
+            self.assertGreater(expired["update_gap_s"], 0)
+            self.assertGreaterEqual(expired["hardware_update_s"], 0)
+            self.assertEqual(restored["watchdog_timing"]["longest_update_gap"],
+                             {"tick": expired, "previous_tick": first})
             for path, row_count in zip(paths, (1, 6)):
                 with path.open(newline="") as stream:
                     self.assertEqual(len(list(csv.DictReader(stream))), row_count)
@@ -252,7 +307,11 @@ class RunnerTest(unittest.TestCase):
             restored = Experiments(folder)
             for run in runs:
                 directory = Path(folder) / run["id"]
-                self.assertEqual(restored.get(run["id"])["status"], "complete")
+                result = restored.get(run["id"])
+                self.assertEqual(result["status"], "complete")
+                timing = result["watchdog_timing"]
+                self.assertGreater(timing["longest_update_gap"]["tick"]["update_gap_s"], 0)
+                self.assertGreaterEqual(timing["slowest_hardware_update"]["hardware_update_s"], 0)
                 self.assertTrue(run["id"].endswith("_baseline"))
                 self.assertEqual((directory / "actuation.csv").read_bytes(), EXAMPLE)
                 with (directory / "poses.csv").open(newline="") as stream:

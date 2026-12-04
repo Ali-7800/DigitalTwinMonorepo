@@ -1,4 +1,5 @@
 """Subscribe inside the Pi's ROS workspace and emit plain pose rows."""
+import logging
 import math
 import struct
 import time
@@ -20,7 +21,8 @@ def cloud_points(msg):
             yield [value if math.isfinite(value) else None for value in values]
 
 
-def receive_poses(emit, stop, ready, *, emit_cloud=None, node_name="spirob_experiment_recorder"):
+def receive_poses(emit, stop, ready, *, emit_cloud=None, cloud_topic="/pointCloud",
+                  node_name="spirob_experiment_recorder"):
     import rclpy
     from motion_capture_tracking_interfaces.msg import NamedPoseArray
     from rclpy.executors import SingleThreadedExecutor
@@ -41,14 +43,16 @@ def receive_poses(emit, stop, ready, *, emit_cloud=None, node_name="spirob_exper
             values = (p.x, p.y, p.z, q.x, q.y, q.z, q.w)
             if all(map(math.isfinite, values)) and sum(value**2 for value in values[3:]) > 0:
                 emit(now, stamp, msg.header.frame_id, body.name, values)
-                ready.set()
+                if not ready.is_set():
+                    ready.set()
+                    logging.getLogger(__name__).info("Mocap ready: received first valid /poses sample (%s).", body.name)
 
     node.create_subscription(NamedPoseArray, "/poses", receive, qos_profile_sensor_data)
     try:
         if emit_cloud is not None:
             from sensor_msgs.msg import PointCloud2
 
-            node.create_subscription(PointCloud2, "/pointCloud", emit_cloud, qos_profile_sensor_data)
+            node.create_subscription(PointCloud2, cloud_topic, emit_cloud, qos_profile_sensor_data)
         while not stop.is_set():
             executor.spin_once(timeout_sec=0.1)
     finally:

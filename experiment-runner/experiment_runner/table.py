@@ -45,12 +45,20 @@ def parse_table(raw, mode, unit, *, optional_tendons=False):
         reader = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
         header = next(reader, [])
         sparse = optional_tendons and mode == "force"
+        if sparse:
+            while header and not header[-1].strip():
+                header.pop()
         columns = header[1:]
         expected = [name for name in TENDONS if name in columns] if sparse else list(TENDONS)
         if not columns or header != ["time_s", *expected]:
             raise ValueError("Expected time_s followed by tendon columns in tendon_1 through tendon_6 order.")
         times, values = [], []
         for line, row in enumerate(reader, 2):
+            if sparse:
+                if not any(cell.strip() for cell in row):
+                    continue
+                if not any(cell.strip() for cell in row[len(header):]):
+                    row = row[:len(header)]
             if len(row) != len(header):
                 raise ValueError(f"Row {line} must match the CSV header.")
             try:

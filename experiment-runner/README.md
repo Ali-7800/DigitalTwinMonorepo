@@ -32,17 +32,32 @@ Upload a table and save its result with:
 
     curl --fail-with-body --data-binary @spirob_force_actuation.csv 'http://<pi-lan-ip>:8000/run?unit=N' -o result.csv
 
-To also record every `/pointCloud` frame received during motion, add the
+To also record point clouds synchronized to the pose stream, add the
 `all-points-clouds=1` query flag:
 
     curl --fail-with-body --data-binary @spirob_force_actuation.csv 'http://<pi-lan-ip>:8000/run?unit=N&all-points-clouds=1' -o result.csv
 
-Each cloud frame gets its own row with `elapsed_s`, `ros_stamp_ns`, `frame`,
+On a Pi with the patched bridge, install the receiver as
+`lib/motion_capture_tracking/spirob_natnet_receiver` and put its ROS parameters
+in `share/motion_capture_tracking/config/natnet.yaml` in the bridge's install
+prefix. Use the `spirob_natnet` node name and set `type: optitrack`,
+`hostname` to the Motive PC, and `interface_ip` to the Pi's mocap LAN address.
+The flag starts this receiver for the trial, waits for a nonempty cloud before
+starting motion, and stops the receiver afterward. The live VRPN bridge
+supplies poses throughout. Without `natnet.yaml`, the runner records the
+existing ROS `/pointCloud` topic.
+
+Each recorded ROS pose message is paired with the latest unused, nonempty
+cloud received on the Pi within the preceding 25 ms. Pose rows are always saved.
+The cloud is saved once, with the same `pose_sample_id` as all the rigid-body
+rows from that pose message. Join by that ID. `cloud_minus_pose_s` reports the
+receive-time offset on the cloud row. A pose without a matching cloud still
+has its ID. Clouds also have their own `elapsed_s`, `ros_stamp_ns`, `frame`,
 and `point_cloud_count`. Coordinates in meters occupy columns such as
 `point_1_x_m`, `point_1_y_m`, and `point_1_z_m`. The largest cloud in the run
 sets the number of columns. Shorter frames leave unused cells blank, and
 nonfinite coordinates leave their cells blank. Point numbers follow each
-frame's order. An empty cloud has a count of zero. Cloud rows have blank pose
+frame's order. Cloud rows have blank pose
 fields and use the same latest-control-sample alignment as pose rows. The Pi
 also saves `point_clouds.csv` with the cloud frames for that run.
 

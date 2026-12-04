@@ -17,7 +17,11 @@ from uuid import uuid4
 from .table import TENDONS
 
 POSE_FIELDS = ("elapsed_s", "ros_stamp_ns", "frame", "body", "x_m", "y_m", "z_m", "qx", "qy", "qz", "qw")
-CLOUD_FIELDS = (*POSE_FIELDS[:3], "point_cloud_xyz_m")
+POSE_SAMPLE_FIELD = "pose_sample_id"
+CLOUD_OFFSET_FIELD = "cloud_minus_pose_s"
+CLOUD_DATA_FIELD = "point_cloud_xyz_m"
+CLOUD_FIELDS = (*POSE_FIELDS[:3], CLOUD_DATA_FIELD, POSE_SAMPLE_FIELD, CLOUD_OFFSET_FIELD)
+CLOUD_MATCH_WINDOW_S = 0.025
 CONTROL_FIELDS = ("elapsed_s", "tendon", "setpoint", "unit", "load_kgf", "position_steps", "output_steps_s")
 VIDEO_FILE = "webcam.mp4"
 logger = logging.getLogger(__name__)
@@ -66,8 +70,11 @@ class Experiments:
         self.cancel = threading.Event()
         self.mocap_stop = threading.Event()
         self.mocap_ready = threading.Event()
+        self.cloud_ready = threading.Event()
         self.poses = None
         self.point_clouds = None
+        self.latest_cloud = None
+        self.pose_frame = (None, 0)
         self.pose_prefix = None
         self.last_pose = 0
         self.last_body_pose = {}
@@ -84,7 +91,7 @@ class Experiments:
                 write_json(path, run)
             self.runs[run["id"]] = run
 
-    def start_mocap(self, *, subscribe_clouds=False):
+    def start_mocap(self, *, subscribe_clouds=False, cloud_topic="/pointCloud"):
         if self.simulated or not self.record_poses:
             return
         from .mocap import receive_poses
@@ -92,7 +99,7 @@ class Experiments:
         def listen():
             try:
                 receive_poses(self.on_pose, self.mocap_stop, self.mocap_ready,
-                              emit_cloud=self.on_point_cloud if subscribe_clouds else None)
+                              emit_cloud=self.on_point_cloud if subscribe_clouds else None, cloud_topic=cloud_topic)
             except Exception as error:
                 self.mocap_error = str(error)
                 self.mocap_ready.set()
@@ -101,18 +108,37 @@ class Experiments:
         self.mocap_thread.start()
 
     def on_point_cloud(self, msg):
+        if not msg.width or not msg.height:
+            return
         now = time.monotonic()
+        if not self.cloud_ready.is_set():
+            self.cloud_ready.set()
+        if self.point_clouds is None:
+            return
         with self.lock:
             if self.point_clouds is not None:
-                self.point_clouds.append((now, msg))
+                self.latest_cloud = (now, msg)
 
     def on_pose(self, now, stamp, frame, name, values):
         with self.lock:
             self.last_pose = now
             self.last_body_pose[name] = now
             if self.poses is not None and (self.pose_prefix is None or name.startswith(self.pose_prefix)):
+                row = (now, str(stamp), frame, name, *values)
+                if self.point_clouds is not None:
+                    frame_time, sample_id = self.pose_frame
+                    # The ROS callback passes the same receive time for each body in a message.
+                    if now != frame_time:
+                        sample_id += 1
+                        self.pose_frame = (now, sample_id)
+                        if self.latest_cloud is not None:
+                            cloud_time, msg = self.latest_cloud
+                            if 0 <= now - cloud_time <= CLOUD_MATCH_WINDOW_S:
+                                self.point_clouds.append((now, cloud_time, sample_id, msg))
+                                self.latest_cloud = None
+                    row = (*row, sample_id)
                 try:
-                    self.poses.put_nowait((now, str(stamp), frame, name, *values))
+                    self.poses.put_nowait(row)
                 except Full:
                     self.pose_overrun = True
 
@@ -225,12 +251,14 @@ class Experiments:
         pose_output = (folder / "poses.csv").open("w", newline="") if self.record_poses else nullcontext()
         with pose_output as pose_file, \
                 (folder / "controls.csv").open("w", newline="") as control_file:
-            pose_rows = [POSE_FIELDS]
+            pose_rows = [(*POSE_FIELDS, POSE_SAMPLE_FIELD) if clouds is not None else POSE_FIELDS]
             control_rows = [CONTROL_FIELDS]
             queue = Queue(maxsize=8192) if self.record_poses else None
             latest = {}
             stop_video = None
             start = None
+            longest_gap = None
+            slowest_update = None
             try:
                 self.hardware.open(table, self.cancel)
                 if self.cancel.is_set():
@@ -246,10 +274,13 @@ class Experiments:
                     self.pose_prefix = body_prefix
                     self.poses = queue
                     self.point_clouds = clouds
+                    self.pose_frame = (None, 0)
                     self.pose_overrun = False
                     if not self.cancel.is_set():
                         self.mark(run, "running")
                 tick = previous = start
+                recent_timing = deque(maxlen=8)
+                previous_update = None
                 while not self.cancel.is_set():
                     now = time.monotonic()
                     if now >= end:
@@ -260,13 +291,36 @@ class Experiments:
                     if self.record_poses and (required_bodies or body_prefix) and not self.simulated:
                         self.check_required_bodies(required_bodies, now, body_prefix)
                     values = table.at(now - start)
-                    outputs = self.hardware.update(table, values, now, max(now - previous, 0.001), end)
+                    update_start = time.monotonic()
+                    timing = dict(elapsed_s=now - start, tick_gap_s=now - previous,
+                                  wake_late_s=max(0.0, now - tick),
+                                  update_gap_s=None if previous_update is None else update_start - previous_update,
+                                  pre_update_s=update_start - now)
+                    if previous_update is not None and (
+                            longest_gap is None or timing["update_gap_s"] > longest_gap["tick"]["update_gap_s"]):
+                        longest_gap = {"tick": timing, "previous_tick": recent_timing[-1]}
+                    recent_timing.append(timing)
+                    previous_update = update_start
+                    try:
+                        outputs = self.hardware.update(table, values, now, max(now - previous, 0.001), end)
+                    except RuntimeError as error:
+                        if str(error) == "Motion command expired":
+                            timing["expired"] = True
+                            with self.lock:
+                                run["control_timing"] = list(recent_timing)
+                        raise
+                    finally:
+                        timing["hardware_update_s"] = time.monotonic() - update_start
+                        if slowest_update is None or timing["hardware_update_s"] > slowest_update["hardware_update_s"]:
+                            slowest_update = timing
                     if outputs is None:
                         break
                     rows = [(now - start, tendon, value, table.unit, *output)
                             for tendon, value, output in zip(TENDONS, values, outputs)]
                     control_rows.extend(rows)
+                    preview_start = time.monotonic()
                     self.emit_preview(run["id"], "controls", rows)
+                    control_preview_s = time.monotonic() - preview_start
                     if self.record_poses and self.simulated:
                         x = self.hardware.position * 0.008
                         stamp = time.time_ns()
@@ -276,11 +330,15 @@ class Experiments:
                         if required_bodies or body_prefix:
                             self.on_pose(now, stamp, "world", "arm_tip", tip)
                             self.on_pose(now, stamp, "world", "arm_base", (0, 0, 0.3, 0, 0, 0, 1))
+                    drain_start = time.monotonic()
                     if queue is not None:
                         self.drain(queue, start, end, pose_rows, latest)
+                    drain_end = time.monotonic()
                     if latest:
                         self.emit_preview(run["id"], "poses", list(latest.values()))
                         latest.clear()
+                    timing["pose_drain_s"] = drain_end - drain_start
+                    timing["preview_s"] = control_preview_s + (time.monotonic() - drain_end)
                     previous = now
                     tick = max(tick + self.hardware.interval, now + self.hardware.interval * 0.25)
                     self.cancel.wait(max(0, min(end, tick) - time.monotonic()))
@@ -288,9 +346,22 @@ class Experiments:
                 with self.lock:
                     self.poses = None
                     self.point_clouds = None
+                    self.latest_cloud = None
                 try:
                     self.hardware.finish()
                 finally:
+                    if slowest_update is not None:
+                        with self.lock:
+                            run["watchdog_timing"] = {"longest_update_gap": longest_gap,
+                                                      "slowest_hardware_update": slowest_update}
+                        if longest_gap is not None:
+                            gap = longest_gap["tick"]
+                            level = logging.WARNING if gap["update_gap_s"] > 0.200 else logging.INFO
+                            logger.log(level, "Trial %s timing: longest update gap %.1f ms at %.3f s "
+                                       "(wake %.1f ms late), slowest hardware update %.1f ms at %.3f s.",
+                                       run["id"], 1000 * gap["update_gap_s"], gap["elapsed_s"],
+                                       1000 * gap["wake_late_s"], 1000 * slowest_update["hardware_update_s"],
+                                       slowest_update["elapsed_s"])
                     if stop_video is not None:
                         try:
                             stop_video()
@@ -307,12 +378,13 @@ class Experiments:
                         with (folder / "point_clouds.csv").open("w", newline="") as cloud_file:
                             writer = csv.writer(cloud_file)
                             writer.writerow(CLOUD_FIELDS)
-                            for now, msg in clouds:
-                                if start <= now <= end:
+                            for pose_time, cloud_time, sample_id, msg in clouds:
+                                if start <= cloud_time <= pose_time <= end:
                                     header = msg.header
                                     stamp = header.stamp.sec * 1_000_000_000 + header.stamp.nanosec
-                                    writer.writerow((now - start, stamp, header.frame_id,
-                                                     json.dumps(list(cloud_points(msg)), separators=(",", ":"))))
+                                    writer.writerow((cloud_time - start, stamp, header.frame_id,
+                                                     json.dumps(list(cloud_points(msg)), separators=(",", ":")),
+                                                     sample_id, cloud_time - pose_time))
             if self.pose_overrun:
                 raise RuntimeError("Pose recorder could not keep up.")
 

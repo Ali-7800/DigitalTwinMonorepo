@@ -4,10 +4,13 @@ import configparser
 import csv
 import fcntl
 import json
+import logging
 import os
 import shutil
+import subprocess
+import sys
 import threading
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from heapq import merge
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,7 +18,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .hardware import Calibration, Hardware
-from .runner import CLOUD_FIELDS, Experiments, POSE_FIELDS
+from .runner import CLOUD_DATA_FIELD, CLOUD_OFFSET_FIELD, POSE_SAMPLE_FIELD, Experiments, POSE_FIELDS
 from .table import CSV_SIZE_ERROR, MAX_CSV, TENDONS, parse_table
 
 
@@ -26,20 +29,20 @@ def export(folder, mapping):
     with cloud_input as clouds, (folder / "poses.csv").open() as poses, \
             (folder / "controls.csv").open() as controls, result.open("w", newline="") as out:
         writer = csv.writer(out)
+        rows = csv.DictReader(poses)
         fields = ("target_kgf", "load_kgf", "sample_s")
         cloud_columns = []
-        cloud_field = CLOUD_FIELDS[-1]
+        sync_columns = (POSE_SAMPLE_FIELD, CLOUD_OFFSET_FIELD) if POSE_SAMPLE_FIELD in rows.fieldnames else ()
         if clouds is not None:
-            max_points = max((len(json.loads(row[cloud_field])) for row in csv.DictReader(clouds)), default=0)
+            max_points = max((len(json.loads(row[CLOUD_DATA_FIELD])) for row in csv.DictReader(clouds)), default=0)
             clouds.seek(0)
             cloud_columns = ["point_cloud_count",
                              *(f"point_{index}_{axis}_m" for index in range(1, max_points + 1) for axis in "xyz")]
         writer.writerow([*POSE_FIELDS, *(f"{t}_{f}" for t in TENDONS for f in fields),
-                         *(f"{t}_position_steps" for t in TENDONS), *cloud_columns])
+                         *(f"{t}_position_steps" for t in TENDONS), *cloud_columns, *sync_columns])
         samples = csv.DictReader(controls)
         sample = next(samples, None)
         latest = {}
-        rows = csv.DictReader(poses)
         if clouds is not None:
             rows = merge(rows, csv.DictReader(clouds), key=lambda row: float(row["elapsed_s"]))
         for row in rows:
@@ -48,21 +51,42 @@ def export(folder, mapping):
                 sample = next(samples, None)
             channels = [latest.get(TENDONS[motor], {}) for motor in mapping]
             cloud_values = []
-            if cloud_field in row:
-                points = json.loads(row[cloud_field])
+            if CLOUD_DATA_FIELD in row:
+                points = json.loads(row[CLOUD_DATA_FIELD])
                 cloud_values = [len(points), *(coordinate for point in points for coordinate in point)]
             cloud_values.extend([""] * (len(cloud_columns) - len(cloud_values)))
             writer.writerow([*(row.get(k, "") for k in POSE_FIELDS),
                              *(channel.get(k, "") for channel in channels for k in ("setpoint", "load_kgf", "elapsed_s")),
                              *(channel.get("position_steps", "") for channel in channels),
-                             *cloud_values])
+                             *cloud_values, *(row.get(k, "") for k in sync_columns)])
     return result
 
 
 HARDWARE_LOCK = Path.home() / ".spirob-experiment-hardware.lock"
+NATNET_CLOUD_TOPIC = "/spirob_natnet/pointCloud"
 
 
-def handler(runner, mapping):
+@contextmanager
+def natnet_capture(command, ready):
+    ready.clear()
+    try:
+        process = subprocess.Popen(command, stdout=subprocess.DEVNULL)
+    except OSError as error:
+        raise RuntimeError(f"Could not start NatNet: {error}") from error
+    try:
+        if not ready.wait(8) or process.poll() is not None:
+            raise RuntimeError("NatNet did not provide a nonempty point cloud.")
+        yield
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def handler(runner, mapping, natnet_command=None):
     busy = threading.Lock()
     order = tuple(mapping.index(i) for i in range(6))
 
@@ -114,9 +138,12 @@ def handler(runner, mapping):
                         except BlockingIOError:
                             self.send_error(409, "Experiment runner paused: motors in use")
                             return
-                        run, = runner.submit(table, raw, "LAN upload", 1, body_prefix="arm_",
-                                             all_points_clouds="all-points-clouds" in params)
-                        runner.worker.join()
+                        clouds = "all-points-clouds" in params
+                        receiver = natnet_capture(natnet_command, runner.cloud_ready) if clouds and natnet_command else nullcontext()
+                        with receiver:
+                            run, = runner.submit(table, raw, "LAN upload", 1, body_prefix="arm_",
+                                                 all_points_clouds=clouds)
+                            runner.worker.join()
                         run = runner.get(run["id"])
                         if run["status"] != "complete":
                             self.log_error("Experiment %s %s: %r", run["id"], run["status"], run.get("error"))
@@ -127,6 +154,9 @@ def handler(runner, mapping):
                     busy.release()
             except ValueError as error:
                 self.send_error(400, str(error))
+                return
+            except RuntimeError as error:
+                self.send_error(503, explain=str(error))
                 return
             self.send_response(200)
             self.send_header("Content-Type", "text/csv")
@@ -145,19 +175,31 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--runs", type=Path, default=Path("server-runs"))
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, stream=sys.stdout, format="%(asctime)s %(levelname)s %(message)s")
     config = configparser.ConfigParser()
     with args.config.open() as stream:
         config.read_file(stream)
     mapping = tuple(map(int, config["actuation"]["motors"].split(",")))
     if sorted(mapping) != list(range(6)):
         parser.error("motors must list each motor 0 through 5 exactly once")
+    from ament_index_python.packages import get_packages_with_prefixes
     from control_core import safety_limits
     pins = json.loads(Path(os.environ.get("SPIROB_PINS_CONFIG", "pins.json")).read_text())
     hardware = Hardware(Calibration.force_only(pins, safety_limits(pins)))
     runner = Experiments(args.runs, hardware)
+    package = "motion_capture_tracking"
+    prefix = get_packages_with_prefixes().get(package)
+    natnet_command = None
+    if prefix and (natnet_config := Path(prefix) / "share" / package / "config/natnet.yaml").is_file():
+        binary = Path(prefix) / "lib" / package / "spirob_natnet_receiver"
+        natnet_command = [str(binary), "--ros-args", "--params-file", str(natnet_config),
+                          "-r", "__node:=spirob_natnet", "-r", "/poses:=/spirob_natnet/poses",
+                          "-r", "/tf:=/spirob_natnet/tf", "-r", "/tf_static:=/spirob_natnet/tf_static",
+                          "-r", f"/pointCloud:={NATNET_CLOUD_TOPIC}"]
     try:
-        with ThreadingHTTPServer((args.host, args.port), handler(runner, mapping)) as server:
-            runner.start_mocap(subscribe_clouds=True)
+        with ThreadingHTTPServer((args.host, args.port), handler(runner, mapping, natnet_command)) as server:
+            logging.info("Experiment runner listening on %s:%s. Waiting for ROS poses.", *server.server_address)
+            runner.start_mocap(subscribe_clouds=True, cloud_topic=NATNET_CLOUD_TOPIC if natnet_command else "/pointCloud")
             server.serve_forever()
     finally:
         runner.close()
