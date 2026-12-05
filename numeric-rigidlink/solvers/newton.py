@@ -13,7 +13,7 @@ import numpy as np
 import newton
 import warp as wp
 
-from spirob.geometry import DEFAULT_GEOMETRY, MAX_TENDON_FORCE_N, read_link_geometry
+from spirob.geometry import DEFAULT_GEOMETRY, read_link_geometry
 from actuation.force import joint_tendon_efforts
 from scene import register_objects
 from spirob.mechanics.limits import soft_targets
