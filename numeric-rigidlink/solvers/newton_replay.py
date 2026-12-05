@@ -69,9 +69,7 @@ def run_dynamic(args, *, record_state=None):
 
     def record():
         poses = robot.state_0.body_q.numpy()[robot.body_indices].copy()
-        q, w = poses[-1, 3:6], poses[-1, 6]
-        local = np.array([0.0, 0.0, -robot.segment_length / 2])
-        tip = poses[-1, :3] + local + 2 * np.cross(q, np.cross(q, local) + w * local)
+        tip = robot.link_endpoints(poses)[-1]
         tension = robot.tension.numpy().copy() if routed else robot.applied_tensions
         if routed and (not np.isfinite(poses).all() or not np.isfinite(tension).all()):
             raise ValueError(f"Non-finite simulation state at {robot.sim_time:.6f} s")

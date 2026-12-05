@@ -306,6 +306,14 @@ class SpiRob:
             return SolverImplicitDrive(self.model)
         return newton.solvers.SolverXPBD(self.model, iterations=24)
 
+    def link_endpoints(self, poses):
+        """Distal cylinder ends for link poses in model order."""
+        from rotations import rotate
+
+        local = np.zeros((self.n, 3))
+        local[:, 2] = -self.link_half_lengths
+        return poses[:, :3] + rotate(poses[:, 3:], local)
+
     def solver_settings(self):
         settings = {"integration": self.integration}
         if self.integration == "implicit":

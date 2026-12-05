@@ -3,7 +3,7 @@
 from pathlib import Path
 import numpy as np
 from spirob.data import JOINT_STATE_SCHEMA, BRANCH_STATE_SCHEMA
-from rotations import rotate, rotation_exp, rotation_log
+from rotations import rotation_exp, rotation_log
 
 
 class StateRecorder:
@@ -60,8 +60,7 @@ class StateRecorder:
 
             poses = robot.state_0.body_q.numpy()[robot.body_indices]
             orientation = poses[:, 3:]
-            local = np.tile([0.0, 0.0, -robot.segment_length / 2], (robot.n, 1))
-            ends = poses[:, :3] + rotate(orientation, local)
+            ends = robot.link_endpoints(poses)
             newton.eval_ik(robot.model, robot.state_0, robot.plot_q, robot.plot_qd)
             ids = robot.q_indices.reshape(-1, 2)[:, :1] + np.arange(3)
             rotation = robot.plot_q.numpy()[ids]
