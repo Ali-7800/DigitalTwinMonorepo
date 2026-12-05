@@ -73,6 +73,11 @@ signed motor step count from the latest control sample at or before that pose.
 The download appends `tendon_1_position_steps` through `tendon_6_position_steps`
 in upload order. Counts track net step pulses since the server started.
 Telemetry fields are blank before the first control sample.
-Runs are saved under server-runs. To change wiring, copy the packaged
+The server retains the latest ten finished HTTP trials under `server-runs`,
+including failures. It deletes older HTTP run directories on startup and
+after each trial. Use `--keep-runs N` to change the limit or
+`--keep-runs 0` to keep all runs.
+
+To change wiring, copy the packaged
 experiment_runner/config.ini and pass its path with --config. The six motor
 IDs correspond to tendon_1 through tendon_6 in upload order.

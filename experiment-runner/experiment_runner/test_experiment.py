@@ -1,6 +1,7 @@
 """Contract tests for table validation, durable trial playback, and hardware units."""
 import csv
 import io
+import json
 import struct
 import tempfile
 import threading
@@ -12,7 +13,7 @@ from unittest.mock import Mock, patch
 
 from .hardware import Calibration, Hardware
 from .runner import Experiments, POSE_FIELDS
-from .server import export, handler, natnet_capture
+from .server import export, handler, natnet_capture, prune_runs
 from .table import parse_table
 
 HEADER = b"time_s,tendon_1,tendon_2,tendon_3,tendon_4,tendon_5,tendon_6\n"
@@ -21,6 +22,31 @@ EXAMPLE = HEADER + ZERO + b"0.15,2,0,0,0,0,0\n0.30,0,0,0,0,0,0\n"
 
 
 class ExportTest(unittest.TestCase):
+    def test_pruning_keeps_newest_finished_uploads_and_ignores_other_folders(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runner = Experiments(directory)
+            records = (
+                ("old", "complete", "LAN upload", "2026-06-01"),
+                ("latest", "failed", "LAN upload", "2026-06-03"),
+                ("middle", "complete", "LAN upload", "2026-06-02"),
+                ("active", "running", "LAN upload", "2026-05-01"),
+                ("collector", "complete", "Manual collection", "2026-04-01"),
+            )
+            for name, status, label, created in records:
+                folder = runner.root / name
+                folder.mkdir()
+                run = dict(id=name, status=status, label=label, created=created)
+                (folder / "run.json").write_text(json.dumps(run))
+                runner.runs[name] = run
+            (runner.root / "notes").mkdir()
+            prune_runs(runner, 2)
+            self.assertEqual({p.name for p in runner.root.iterdir()},
+                             {"middle", "latest", "active", "collector", "notes"})
+            self.assertNotIn("old", runner.runs)
+            prune_runs(runner, 1, newest_id="middle")
+            self.assertFalse((runner.root / "latest").exists())
+            self.assertTrue((runner.root / "middle").is_dir())
+
     def test_natnet_requires_a_cloud_and_stops_the_receiver(self):
         ready = Mock()
         ready.wait.side_effect = [True, False]
@@ -62,7 +88,7 @@ class ExportTest(unittest.TestCase):
                             runner.on_point_cloud(cloud)
                 return update(table, values, now, dt, end)
 
-            upload = handler(runner, tuple(range(6)))
+            upload = handler(runner, tuple(range(6)), keep_runs=1)
 
             def post(path):
                 request = SimpleNamespace(path=path, headers={"Content-Length": str(len(EXAMPLE))},
@@ -87,9 +113,14 @@ class ExportTest(unittest.TestCase):
                 self.assertEqual({row["body"] for row in rows if row["body"] and
                                   row["pose_sample_id"] == matched["pose_sample_id"]}, {"arm_tip", "arm_base"})
                 self.assertTrue(any(row["body"] and row["pose_sample_id"] != matched["pose_sample_id"] for row in rows))
-                plain_header = post("/run?unit=N").splitlines()[0]
+                first_run, = runner.root.iterdir()
+                with (first_run / "result.csv").open("rb") as first_download:
+                    plain_header = post("/run?unit=N").splitlines()[0]
+                    self.assertIn(b"pose_sample_id", first_download.readline())
                 self.assertNotIn("point_cloud_count", plain_header)
                 self.assertNotIn("pose_sample_id", plain_header)
+                self.assertFalse(first_run.exists())
+                self.assertEqual(len(list(runner.root.iterdir())), 1)
             runner.close()
 
     def test_pose_aligned_motor_counts_follow_upload_order(self):

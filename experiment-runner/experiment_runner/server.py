@@ -64,6 +64,31 @@ def export(folder, mapping):
 
 HARDWARE_LOCK = Path.home() / ".spirob-experiment-hardware.lock"
 NATNET_CLOUD_TOPIC = "/spirob_natnet/pointCloud"
+FINISHED_RUNS = ("complete", "failed", "cancelled", "interrupted")
+
+
+def prune_runs(runner, keep_runs, newest_id=None):
+    candidates = []
+    for manifest in runner.root.glob("*/run.json"):
+        folder = manifest.parent
+        if folder.is_symlink() or manifest.is_symlink():
+            continue
+        try:
+            run = json.loads(manifest.read_text())
+        except (OSError, ValueError):
+            continue
+        if (isinstance(run, dict) and run.get("id") == folder.name and run.get("label") == "LAN upload"
+                and isinstance(run.get("created"), str) and run.get("status") in FINISHED_RUNS):
+            candidates.append((folder.name == newest_id, run["created"], folder))
+    for _, _, folder in sorted(candidates, reverse=True)[keep_runs:]:
+        try:
+            shutil.rmtree(folder)
+        except OSError:
+            logging.exception("Could not prune experiment run %s", folder.name)
+        else:
+            with runner.lock:
+                runner.runs.pop(folder.name, None)
+            logging.info("Pruned experiment run %s", folder.name)
 
 
 @contextmanager
@@ -86,7 +111,7 @@ def natnet_capture(command, ready):
             process.wait()
 
 
-def handler(runner, mapping, natnet_command=None):
+def handler(runner, mapping, natnet_command=None, *, keep_runs=0):
     busy = threading.Lock()
     order = tuple(mapping.index(i) for i in range(6))
 
@@ -145,11 +170,13 @@ def handler(runner, mapping, natnet_command=None):
                                                  all_points_clouds=clouds)
                             runner.worker.join()
                         run = runner.get(run["id"])
+                        if keep_runs:
+                            prune_runs(runner, keep_runs, run["id"])
                         if run["status"] != "complete":
                             self.log_error("Experiment %s %s: %r", run["id"], run["status"], run.get("error"))
                             self.send_error(503, run["status"], run.get("error"))
                             return
-                        result = export(runner.root / run["id"], mapping)
+                        stream = export(runner.root / run["id"], mapping).open("rb")
                 finally:
                     busy.release()
             except ValueError as error:
@@ -158,12 +185,12 @@ def handler(runner, mapping, natnet_command=None):
             except RuntimeError as error:
                 self.send_error(503, explain=str(error))
                 return
-            self.send_response(200)
-            self.send_header("Content-Type", "text/csv")
-            self.send_header("Content-Disposition", 'attachment; filename="result.csv"')
-            self.send_header("Content-Length", str(result.stat().st_size))
-            self.end_headers()
-            with result.open("rb") as stream:
+            with stream:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv")
+                self.send_header("Content-Disposition", 'attachment; filename="result.csv"')
+                self.send_header("Content-Length", str(os.fstat(stream.fileno()).st_size))
+                self.end_headers()
                 shutil.copyfileobj(stream, self.wfile)
     return Upload
 
@@ -174,7 +201,11 @@ def main():
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--runs", type=Path, default=Path("server-runs"))
+    parser.add_argument("--keep-runs", type=int, metavar="N", default=10,
+                        help="Keep the newest N finished HTTP runs (default: %(default)s; 0 keeps all)")
     args = parser.parse_args()
+    if args.keep_runs < 0:
+        parser.error("--keep-runs must be nonnegative")
     logging.basicConfig(level=logging.INFO, stream=sys.stdout, format="%(asctime)s %(levelname)s %(message)s")
     config = configparser.ConfigParser()
     with args.config.open() as stream:
@@ -197,7 +228,16 @@ def main():
                           "-r", "/tf:=/spirob_natnet/tf", "-r", "/tf_static:=/spirob_natnet/tf_static",
                           "-r", f"/pointCloud:={NATNET_CLOUD_TOPIC}"]
     try:
-        with ThreadingHTTPServer((args.host, args.port), handler(runner, mapping, natnet_command)) as server:
+        upload = handler(runner, mapping, natnet_command, keep_runs=args.keep_runs)
+        with ThreadingHTTPServer((args.host, args.port), upload) as server:
+            if args.keep_runs:
+                with HARDWARE_LOCK.open("a") as lock:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        logging.info("Startup run cleanup deferred until the next trial.")
+                    else:
+                        prune_runs(runner, args.keep_runs)
             logging.info("Experiment runner listening on %s:%s. Waiting for ROS poses.", *server.server_address)
             runner.start_mocap(subscribe_clouds=True, cloud_topic=NATNET_CLOUD_TOPIC if natnet_command else "/pointCloud")
             server.serve_forever()
