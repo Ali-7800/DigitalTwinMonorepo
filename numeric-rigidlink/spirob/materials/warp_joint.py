@@ -62,8 +62,6 @@ class GeneralizedMaxwell:
     """Exact linear-ramp update of parallel Maxwell branches per joint axis."""
 
     def __init__(self, shape, dt, stiffnesses, relaxation_times):
-        self.shape = shape
-        self.dt = dt
         self.stiffnesses = np.asarray(stiffnesses, dtype=float)
         self.relaxation_times = np.asarray(relaxation_times, dtype=float)
         if (
