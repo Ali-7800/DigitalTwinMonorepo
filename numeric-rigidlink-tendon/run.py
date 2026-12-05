@@ -173,7 +173,7 @@ def main():
         parser.error(str(exc))
 
     if args.interactive:
-        from rendering import play
+        from visualization.routed import play
         play(robot, args.port)
         return
 

@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1] / "numeric-rigidlink"))
 from scene import register_objects
 from actuation.routed import RoutedTendons
-from rendering import tapered_link_mesh
+from visualization.routed import tapered_link_mesh
 import numpy as np
 import newton
 import warp as wp
