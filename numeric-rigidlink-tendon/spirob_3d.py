@@ -10,6 +10,7 @@ import sys
 import csv
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1] / "numeric-rigidlink"))
+from scene import register_objects
 from actuation.routed import RoutedTendons
 from rendering import tapered_link_mesh
 import numpy as np
@@ -174,47 +175,7 @@ class SpiRob:
         # builder = newton.ModelBuilder(up_axis=newton.Axis.Z, gravity=(0.0, 0.0, -9.81))
         builder = newton.ModelBuilder(up_axis=newton.Axis.Z, gravity=(0.0, 0.0, 0.0))
 
-        if contact_object is not None:
-            add_object = builder.add_link if contact_object.fixed else builder.add_body
-            self.object_body = add_object(
-                xform=contact_object.xform,
-                label="contact_object",
-            )
-            if contact_object.shape == "sphere":
-                object_shape = builder.add_shape_sphere(
-                    body=self.object_body,#-1,
-                    radius=contact_object.radius, #0.01
-                    color=contact_object.color,
-                    cfg=contact_object.cfg,
-                )
-            elif contact_object.shape == "cylinder":
-                builder.add_shape_cylinder(
-                    self.object_body,
-                    radius=contact_object.radius,
-                    half_height=contact_object.half_height,
-                    color =contact_object.color,
-                    cfg=contact_object.cfg,
-  
-                )
-            elif contact_object.shape == "box":
-                builder.add_shape_box(
-                    body=self.object_body,
-                    hx=contact_object.hx,
-                    hy=contact_object.hy,
-                    hz=contact_object.hz,
-                    cfg=contact_object.cfg,
-                    color=contact_object.color,
-                )
-            elif contact_object.shape == "mesh":
-                builder.add_shape_mesh(self.object_body,
-                                       mesh=contact_object.mesh,
-                                        color=contact_object.color,
-                                        cfg=contact_object.cfg)
-
-            if contact_object.fixed:
-                joint = builder.add_joint_fixed(parent=-1, child=self.object_body,
-                                                parent_xform=contact_object.xform)
-                builder.add_articulation([joint], label="fixture")
+        self.scene_handles = register_objects(builder, (contact_object,) if contact_object else ())
         # The floor grid is visual only; the robot has a fixed base.
         joints = []
         bodies = []

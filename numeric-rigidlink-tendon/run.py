@@ -21,7 +21,7 @@ import newton
 # The sibling simulator owns the shared CSV formats. Keep local simulator modules first.
 sys.path.append(str(Path(__file__).resolve().parents[1] / "numeric-rigidlink"))
 from spirob.data import parse_actuation, parse_experiment
-from contact_objects import ContactCylinder
+from scene import cylindrical_post
 
 
 def main():
@@ -80,12 +80,7 @@ def main():
     parser.add_argument("--fixture", choices=("none", "post"), default="none",
                         help="Optional fixed cylindrical post for external contact")
     args = parser.parse_args()
-    contact_object = None
-    if args.fixture == "post":
-        contact_object = ContactCylinder(
-            radius=0.015, half_height=0.05, position=wp.vec3(0.036, 0, -0.23),
-            quaternion=wp.quat_from_axis_angle(wp.vec3(1, 0, 0), math.pi / 2), mu=0,
-        )
+    contact_object = cylindrical_post() if args.fixture == "post" else None
     model = args.constitutive
     if args.num_tendon < 1 or not math.isfinite(args.ramp_time) or args.ramp_time < 0:
         parser.error("num-tendon must be positive and ramp-time finite and nonnegative")
