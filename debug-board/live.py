@@ -1,4 +1,6 @@
 """Private socket to the board-owned PID or jog worker."""
+from continuous_control import ContinuousTargets
+
 import json
 import socket
 import sys
@@ -65,26 +67,9 @@ class Live:
             time.sleep(0.01)
 
 
-class Continuous(Live):
-    minimum = 0
-    maximum = 1.5
-    decay = 0.1
-    last_update = None
-
+class Continuous(Live, ContinuousTargets):
     def update_targets(self, targets, limit):
-        now = time.monotonic()
-        elapsed = 0 if self.last_update is None else now - self.last_update
-        self.last_update = now
-        targets[:] = [max(self.minimum, target - self.decay * elapsed) for target in targets]
-        for minimum, maximum, decay, levels, issued in self.force_messages():
-            if now - issued > 0.25 or maximum >= limit:
-                continue
-            self.minimum, self.maximum, self.decay = minimum, maximum, decay
-            for motor, level in enumerate(levels):
-                if level == -1 or not self.locked[motor]:
-                    targets[motor] = max(minimum, min(targets[motor], maximum))
-                else:
-                    targets[motor] = minimum + level * (maximum - minimum)
+        self.apply(targets, limit, self.force_messages())
 
     def publish(self, targets, status):
         self.report({"targets": targets, "loads": [row[0] for row in status],

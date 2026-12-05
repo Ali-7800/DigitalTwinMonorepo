@@ -18,6 +18,9 @@ from simulation import build_simulation, newton_args
 
 @click.command(cls=VariadicCommand)
 @click.option("--interactive", is_flag=True, help="Open the live Newton tendon controls in Viser.")
+@click.option("--no-debug-board", is_flag=True, help="Disable the interactive twin control panel.")
+@click.option("--debug-board-port", type=click.IntRange(1, 65535), default=8010, show_default=True)
+@click.option("--debug-board-host", default="127.0.0.1", show_default=True)
 @click.option("--port", type=click.IntRange(1, 65535), default=8080, show_default=True,
               help="Local port for the interactive viewer.")
 @click.option(
@@ -81,6 +84,9 @@ from simulation import build_simulation, newton_args
 )
 def main(
     interactive,
+    no_debug_board,
+    debug_board_port,
+    debug_board_host,
     fixture,
     tip_shape,
     usd,
@@ -175,7 +181,8 @@ def main(
             from visualization.interactive import run_viewer
 
             robot = build_simulation(cfg)
-            run_viewer(robot, port, actuator=cfg.get("actuation", {}))
+            run_viewer(robot, port, actuator=cfg.get("actuation", {}),
+                       panel_port=None if no_debug_board else debug_board_port, panel_host=debug_board_host)
             return
         destination = output or Path(cfg["run"].get("output", OUTPUT))
         destination.mkdir(parents=True, exist_ok=True)

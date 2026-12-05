@@ -72,7 +72,7 @@ button{background:#225846;color:white;font-weight:650;cursor:pointer}button:disa
 <canvas id="force-graph" width="480" height="480" aria-label="Six-motor force chart"></canvas>
 <div id="force-locks" role="group" aria-label="Motor PID locks"></div><p class="force-legend"><span class="target">Target force</span><span class="measured">Measured force</span></p></div></section>
 </div>
-<p>Closing this page leaves the active tool running on the Pi.</p></main>
+<p>Closing this page leaves the active tool running.</p></main>
 <script src="/controls.js"></script>
 <script src="/continuous.js"></script>
 <script>
@@ -111,9 +111,14 @@ async function update(path='/status',values={}){
     if(!response.ok)throw Error(state.error||'Request failed');
     statusLine.textContent=!state.tool?'Idle':names[state.tool]+' · '+(state.running?(state.stopping?'Stopping':'Running'):(state.exit===0?'Finished':'Exited with code '+state.exit));
     renderControls(state);
+    runner.hidden=Boolean(state.twin);
+    document.querySelector('[aria-labelledby="posture-heading"]').hidden=Boolean(state.twin);
+    document.querySelector('.measured').textContent=state.twin?'Simulated applied force':'Measured force';
+    document.querySelector('#force-locks').style.display=state.twin?'none':'';
+    if(state.twin)statusLine.textContent='Digital twin · '+statusLine.textContent;
     if(state.runner)showRunner(state.runner);
-    if(path==='/status')showPosture(state.posture);
-    starts.forEach(button=>button.disabled=state.running||['running','paused'].includes(runner.dataset.state));
+    if(path==='/status'&&!state.twin)showPosture(state.posture);
+    starts.forEach(button=>button.disabled=state.running||(state.tools&&!state.tools.includes(button.dataset.tool))||['running','paused'].includes(runner.dataset.state));
     stopButton.disabled=!state.running||state.stopping;
   }catch(error){
     if(request!==revision)return;

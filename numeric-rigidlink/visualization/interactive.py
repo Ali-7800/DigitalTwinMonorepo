@@ -1,5 +1,6 @@
 """Live Viser controls for the configured Newton rigid-link solver."""
 
+from contextlib import ExitStack
 import colorsys
 from collections import deque
 import math
@@ -41,6 +42,8 @@ def tapered_link_mesh(radius, half_length, sides=32):
 
 
 class InteractiveView:
+    panel = None
+
     def __init__(self, robot, server, *, model_viewer=None, actuator=None):
         self.robot = robot
         self.model_viewer = model_viewer
@@ -270,7 +273,9 @@ class InteractiveView:
         self.render()
 
     def frame(self):
-        self.actuation.process()
+        panel_targets = self.panel.process() if self.panel else None
+        if panel_targets is None:
+            self.actuation.process()
         self.pose_download.process()
         self.video_download.process()
         if self.reset_requested.is_set():
@@ -278,7 +283,9 @@ class InteractiveView:
             self.reset()
             return
         elif not self.paused.value and (self.model_viewer is None or self.model_viewer.should_step()):
-            if self.actuation.data is None:
+            if panel_targets is not None:
+                self.robot.advance_frame(panel_targets)
+            elif self.actuation.data is None:
                 self.robot.advance_frame(np.array([s.value for s in self.sliders]))
             else:
                 self.robot.applied_tensions = self.actuation.values_at(
@@ -293,7 +300,7 @@ class InteractiveView:
         self.render()
 
 
-def run_viewer(robot, port, *, actuator=None):
+def run_viewer(robot, port, *, actuator=None, panel_port=8010, panel_host="127.0.0.1"):
     try:
         import viser
     except ImportError as exc:
@@ -307,10 +314,14 @@ def run_viewer(robot, port, *, actuator=None):
         server = viser.ViserServer(host="127.0.0.1", port=port)
     try:
         view = InteractiveView(robot, server, model_viewer=model_viewer, actuator=actuator)
-        while model_viewer is None or model_viewer.is_running():
-            start = time.monotonic()
-            view.frame()
-            time.sleep(max(0, robot.frame_dt - (time.monotonic() - start)))
+        with ExitStack() as stack:
+            if panel_port is not None:
+                from visualization.debug_panel import serve_panel
+                stack.enter_context(serve_panel(view, panel_host, panel_port))
+            while model_viewer is None or model_viewer.is_running():
+                start = time.monotonic()
+                view.frame()
+                time.sleep(max(0, robot.frame_dt - (time.monotonic() - start)))
     finally:
         if model_viewer is None:
             server.stop()
