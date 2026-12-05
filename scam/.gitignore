@@ -229,5 +229,5 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-!examples/paper/configs/
-!examples/paper/configs/*.json
+/examples/paper/
+/manuscript/
