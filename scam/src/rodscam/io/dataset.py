@@ -1,3 +1,5 @@
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import os
 import numpy as np
 from numpy.typing import NDArray
@@ -36,6 +38,11 @@ class BufferedDrawContext:
 
     def __init__(self, dataset: "Dataset", buffer_size: int = 1000, num_workers: int = 1, prefetch_factor: int = 2) -> None:
         """Initialize the buffered draw context."""
+        if min(buffer_size, num_workers, prefetch_factor) < 1:
+            raise ValueError("Buffer size, workers and prefetch factor must be positive")
+        self.buffer = deque()
+        self.executor = None
+        self.batch_size = None
         self.dataset = dataset
         self.buffer_size = buffer_size
         self.num_workers = num_workers
@@ -43,11 +50,14 @@ class BufferedDrawContext:
 
     def __enter__(self) -> "BufferedDrawContext":
         """Enter the context manager."""
+        self.executor = ThreadPoolExecutor(max_workers=self.num_workers)
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         """Exit the context manager."""
-        pass
+        self.executor.shutdown(wait=True, cancel_futures=True)
+        self.executor = None
+        self.buffer.clear()
 
     def draw(self, N: int) -> Tuple[NDArray[np.float64], NDArray[np.bool_]]:
         """
@@ -65,7 +75,24 @@ class BufferedDrawContext:
             - X: numpy array of shape (N, n_features)
             - y: numpy array of shape (N,) with boolean labels
         """
-        return self.dataset.draw(N)
+        if self.executor is None or N <= 0:
+            return self.dataset.draw(N)
+        if N != self.batch_size:
+            # Discard speculative batches of the old shape before reserving more space.
+            while self.buffer:
+                future = self.buffer.popleft()
+                if not future.cancel():
+                    future.exception()
+            self.batch_size = N
+        capacity = min(self.prefetch_factor, self.buffer_size // N)
+        if capacity == 0:
+            return self.dataset.draw(N)
+        if not self.buffer:
+            self.buffer.append(self.executor.submit(self.dataset.draw, N))
+        batch = self.buffer.popleft().result()
+        while len(self.buffer) < capacity:
+            self.buffer.append(self.executor.submit(self.dataset.draw, N))
+        return batch
 
 
 class Dataset:

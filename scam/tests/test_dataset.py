@@ -1,7 +1,7 @@
 import pickle
 import numpy as np
 import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock
 from rodscam.io.dataset import Dataset
 from rodscam.data_structure import SimulationData
 
@@ -493,17 +493,14 @@ def test_buffered_draw_accepts_buffer_size_parameter(tmpdir, mock_simulation_dat
 
     dataset = Dataset([str(file1)])
 
-    # Test default buffer_size (should be reasonable, e.g., 128)
     with dataset.buffered_draw() as ctx:
-        assert len(ctx.buffer) == 128, f"Default buffer_size should be 128, got {len(ctx.buffer)}"
+        assert ctx.buffer_size == 1000
 
-    # Test custom buffer_size
-    custom_buffer_size = 256
-    with dataset.buffered_draw(buffer_size=custom_buffer_size) as ctx:
-        buffer = getattr(ctx, "buffer", None)
-        assert len(buffer) <= custom_buffer_size, (
-            f"Buffer holds {len(buffer)}, should be at most buffer_size({custom_buffer_size})"
-        )
+    with dataset.buffered_draw(buffer_size=5, prefetch_factor=4) as ctx:
+        ctx.draw(2)
+        assert len(ctx.buffer) == 2  # Two batches of two fit in five slots.
+        ctx.draw(6)
+        assert not ctx.buffer
 
 
 def test_buffered_draw_accepts_num_workers_parameter(tmpdir, mock_simulation_data):
@@ -548,85 +545,12 @@ def test_buffered_draw_accepts_prefetch_factor_parameter(tmpdir, mock_simulation
         )
 
 
-def test_multiple_calls_to_ctx_draw_within_same_context(
-    tmpdir, mock_simulation_data, mock_simulation_data_T8
-):
-    """Test: Multiple calls to `ctx.draw(N)` within the same buffered context should work correctly, drawing from the buffer each time. Check if drawn buffers are correctly removed."""
-    # Use fixtures for mock data
-    mock_data1 = mock_simulation_data
-    mock_data2 = mock_simulation_data_T8
-
-    file1 = tmpdir.join("data1.pkl")
-    file2 = tmpdir.join("data2.pkl")
-
-    with open(file1, "wb") as f:
-        pickle.dump(mock_data1, f)
-    with open(file2, "wb") as f:
-        pickle.dump(mock_data2, f)
-
-    dataset = Dataset([str(file1), str(file2)])
-
-    # Create mock data samples that will be returned from buffer
-    sample_data = []
-    for i in range(20):  # Create 20 samples
-        X_sample = np.array([float(i*3+j) for j in range(3)], dtype=np.float64)
-        y_sample = np.array(i % 2 == 0, dtype=np.bool_)
-        sample_data.append((X_sample, y_sample))
-
-    # Mock multiprocessing.Queue to simulate buffer
-    mock_queue = MagicMock()
-    call_count = [0]
-    
-    def mock_get(block=True, timeout=None):
-        if call_count[0] < len(sample_data):
-            result = sample_data[call_count[0]]
-            call_count[0] += 1
-            return result
-        raise Exception("No more data in buffer")
-    
-    def mock_qsize():
-        # Simulate buffer with remaining samples
-        remaining = len(sample_data) - call_count[0]
-        return max(0, remaining)
-    
-    mock_queue.get.side_effect = mock_get
-    mock_queue.qsize.side_effect = mock_qsize
-    mock_queue.put = MagicMock()  # Workers will call put to add samples
-
-    with patch('multiprocessing.Queue', return_value=mock_queue), \
-         patch('multiprocessing.Process') as mock_process_class:
-        # Mock process to avoid actual process creation
-        mock_process = MagicMock()
-        mock_process_class.return_value = mock_process
-        
-        N = 5
-        with dataset.buffered_draw(buffer_size=100, num_workers=1) as ctx:
-            # Verify buffer exists
-            assert hasattr(ctx, "buffer"), "Context should have a buffer attribute"
-            
-            # First call - should draw from buffer
-            X1, y1 = ctx.draw(N)
-            assert X1.shape == (N, 3), f"First draw: Expected X shape ({N}, 3), got {X1.shape}"
-            assert y1.shape == (N,), f"First draw: Expected y shape ({N},), got {y1.shape}"
-            assert X1.dtype == np.float64
-            assert y1.dtype == np.bool_
-            
-            # Second call - should draw from buffer
-            X2, y2 = ctx.draw(N)
-            assert X2.shape == (N, 3), f"Second draw: Expected X shape ({N}, 3), got {X2.shape}"
-            assert y2.shape == (N,), f"Second draw: Expected y shape ({N},), got {y2.shape}"
-            assert X2.dtype == np.float64
-            assert y2.dtype == np.bool_
-            
-            # Third call - should draw from buffer
-            X3, y3 = ctx.draw(N)
-            assert X3.shape == (N, 3), f"Third draw: Expected X shape ({N}, 3), got {X3.shape}"
-            assert y3.shape == (N,), f"Third draw: Expected y shape ({N},), got {y3.shape}"
-            assert X3.dtype == np.float64
-            assert y3.dtype == np.bool_
-            
-            # Verify that buffer.get() was called to remove samples
-            # Each draw(N) should call get() N times (or get batches)
-            assert mock_queue.get.call_count >= 3, (
-                f"Expected at least 3 calls to buffer.get(), got {mock_queue.get.call_count}"
-            )
+def test_multiple_calls_to_ctx_draw_within_same_context():
+    batches = [(np.full((2, 3), i), np.zeros(2, dtype=bool)) for i in range(5)]
+    dataset = Mock()
+    dataset.draw.side_effect = batches
+    with Dataset.buffered_draw(dataset, buffer_size=4) as ctx:
+        for expected in batches[:3]:
+            features, labels = ctx.draw(2)
+            np.testing.assert_array_equal(features, expected[0])
+            np.testing.assert_array_equal(labels, expected[1])

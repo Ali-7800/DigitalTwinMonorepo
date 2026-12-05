@@ -4206,9 +4206,9 @@ def test_filter_handles_noisy_observations_correctly():
     phase_initial = 0.0
 
     # Time parameters
-    dt = 0.1
-    num_steps = 100
-    time_points = np.arange(num_steps) * dt
+    dt = 0.01  # Resolve the phase correction, which scales with dt / sigma_W**2.
+    num_steps = 1000
+    time_points = (np.arange(num_steps) + 1) * dt
 
     # Generate clean synthetic observations: y(t) = sin(omega * t)
     clean_observations = amplitude * np.sin(omega_true * time_points + phase_initial)
