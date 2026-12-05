@@ -4,6 +4,7 @@ Install the dependencies with `python -m pip install -r requirements.txt`. Run f
 
 - `python run.py --interactive` starts the browser viewer on port 8080. Adjust the commanded pull for each tendon in millimeters or reset the arm. Use `--port` to select another port.
 - `python run.py --duration 2 --output output` records a USD animation, CSV, configuration and plots. The existing batch command scale is preserved.
+- `python ../numeric-rigidlink/plot_viscoelastic_fit.py --help` shows options for the shared plotting tool.
 - `python -m unittest discover -s tests` exercises the batch runner and material updates.
 
 The renderer revolves one asymmetric shoulder-and-bore profile scaled to each link’s outer radius in the shared arm geometry CSV. It approximates the printed silhouette, including the tip. Cylinders provide link collision geometry.

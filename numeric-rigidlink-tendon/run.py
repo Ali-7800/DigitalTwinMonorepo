@@ -5,6 +5,7 @@ import csv
 import inspect
 import json
 import math
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -17,6 +18,8 @@ import numpy as np
 import warp as wp
 import newton
 
+# The sibling simulator owns the shared CSV formats. Keep local simulator modules first.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "numeric-rigidlink"))
 from actuation_csv import parse_actuation, parse_experiment
 from contact_objects import ContactCylinder
 
