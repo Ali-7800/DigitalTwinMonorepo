@@ -120,7 +120,7 @@ class Hardware:
         remaining = end - time.monotonic()
         if remaining <= 0:
             return None
-        self.controller.command(targets, table.mode == "force", min(0.25, remaining))
+        self.controller.command(targets, table.mode == "force", min(0.30, remaining))
         return [(force, steps + origin, speed) for (force, steps, speed), origin
                 in zip(self.controller.status(), self.position_steps)]
 

@@ -462,7 +462,7 @@ public:
             for (double gain : *gains)
                 if (!std::isfinite(gain) || gain < 0) throw std::invalid_argument("Invalid PID gain");
         }
-        if (!(ttl > 0 && ttl <= 0.25)) throw std::invalid_argument("Invalid command lifetime");
+        if (!(ttl > 0 && ttl <= 0.30)) throw std::invalid_argument("Invalid command lifetime");
         if (target_rates && !force_mode)
             throw std::invalid_argument("Target rates require force mode");
         for (size_t i = 0; i < targets.size(); ++i) {
