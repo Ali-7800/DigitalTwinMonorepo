@@ -6,7 +6,6 @@ from spirob import cli_support as argparse
 import csv
 import re
 from collections import defaultdict
-from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib
@@ -15,8 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from spirob.geometry import MAX_TENDON_FORCE_N
-from spirob.data import Cycle, read_cycle
+from spirob.data import Cycle as Cycle, read_cycle
 from spirob.metrics import cycle_coordinates, cycle_stats, STAT_HEADER
 from spirob.paths import EXPERIMENT_ROOT, OUTPUT as OUTPUT_ROOT
 
