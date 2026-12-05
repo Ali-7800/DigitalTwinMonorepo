@@ -9,6 +9,15 @@ from pathlib import Path
 
 
 class RunTests(unittest.TestCase):
+    def test_command_csv_pull_units(self):
+        from spirob.data import read_command_csv
+
+        content = b"time_s,tendon_1\n0,0\n1,1\n"
+        actuator = {"mode": "routed", "max_pull": 0.06}
+        self.assertEqual(read_command_csv(content, 1, actuator)[-1, 1], 1)
+        actuator.update(input_units="legacy_normalized", legacy_command_scale=2)
+        self.assertEqual(read_command_csv(content, 1, actuator)[-1, 1], 30)
+
     def test_routed_fit_rejected(self):
         from click.testing import CliRunner
         from fit import main

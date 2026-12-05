@@ -4,12 +4,13 @@ import csv
 import io
 import queue
 import numpy as np
-from spirob.data import ActuationRangeError, parse_actuation
+from spirob.data import ActuationRangeError, read_command_csv
 
 
 class ActuationCSV:
-    def __init__(self, view):
+    def __init__(self, view, actuator):
         self.view = view
+        self.actuator = actuator or {}
         self.data = None
         self.pending = queue.SimpleQueue()
         count = len(view.sliders)
@@ -68,8 +69,8 @@ class ActuationCSV:
                 )
                 continue
             try:
-                data = parse_actuation(
-                    uploaded.content, len(self.view.sliders), self.view.sliders[0].max
+                data = read_command_csv(
+                    uploaded.content, len(self.view.sliders), self.actuator
                 )
             except ActuationRangeError:
                 self.status.content = "**CSV not loaded.**"

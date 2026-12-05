@@ -49,6 +49,29 @@ def parse_actuation(content, count, maximum):
     return data
 
 
+def legacy_pull_scale(actuator):
+    if actuator.get("input_units") == "legacy_normalized":
+        return actuator.get("max_pull", 0.06) * 1000 / actuator.get("legacy_command_scale", 1.0)
+    return None
+
+
+def read_command_csv(content, count, actuator):
+    """Decode force or pull commands in the units expected by the simulator."""
+    scale = legacy_pull_scale(actuator)
+    routed = actuator.get("mode") == "routed"
+    header = content.partition(b"\n")[0].decode("utf-8-sig")
+    if "cycle_elapsed_s" in header:
+        if routed and scale is None:
+            raise ValueError("Measured load CSVs provide force; routed input requires commanded cable pull")
+        data = parse_experiment(content, count)
+    else:
+        maximum = actuator.get("max_pull", 0.06) * 1000 if routed and scale is None else 50
+        data = parse_actuation(content, count, maximum)
+    if scale is not None:
+        data[:, 1:] *= scale
+    return data
+
+
 def parse_experiment(content, count, maximum=50):
     """Read measured tendon loads from a postprocessed experimental cycle."""
     if count != 6:

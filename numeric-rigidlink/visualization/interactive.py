@@ -40,7 +40,7 @@ def tapered_link_mesh(radius, half_length, sides=32):
 
 
 class InteractiveView:
-    def __init__(self, robot, server, *, model_viewer=None):
+    def __init__(self, robot, server, *, model_viewer=None, actuator=None):
         self.robot = robot
         self.model_viewer = model_viewer
         self.command_unit = "mm" if model_viewer is not None else "N"
@@ -170,7 +170,7 @@ class InteractiveView:
         def _reset(_event):
             self.reset_requested.set()
 
-        self.actuation = ActuationCSV(self)
+        self.actuation = ActuationCSV(self, actuator)
         self.pose_download = LinkPoseDownload(self)
         self.record_response()
         self.render()
@@ -283,7 +283,7 @@ class InteractiveView:
         self.render()
 
 
-def run_viewer(robot, port):
+def run_viewer(robot, port, *, actuator=None):
     try:
         import viser
     except ImportError as exc:
@@ -296,7 +296,7 @@ def run_viewer(robot, port):
     else:
         server = viser.ViserServer(host="127.0.0.1", port=port)
     try:
-        view = InteractiveView(robot, server, model_viewer=model_viewer)
+        view = InteractiveView(robot, server, model_viewer=model_viewer, actuator=actuator)
         while model_viewer is None or model_viewer.is_running():
             start = time.monotonic()
             view.frame()

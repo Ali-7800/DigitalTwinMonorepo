@@ -175,7 +175,7 @@ def main(
             from visualization.interactive import run_viewer
 
             robot = build_simulation(cfg)
-            run_viewer(robot, port)
+            run_viewer(robot, port, actuator=cfg.get("actuation", {}))
             return
         destination = output or Path(cfg["run"].get("output", OUTPUT))
         destination.mkdir(parents=True, exist_ok=True)
