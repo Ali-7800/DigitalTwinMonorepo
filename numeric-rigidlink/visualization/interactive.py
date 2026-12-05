@@ -10,6 +10,7 @@ import newton
 import numpy as np
 
 from spirob.geometry import MAX_TENDON_FORCE_N
+from visualization.interactive_video import CSVVideoDownload
 from visualization.interactive_csv import ActuationCSV, LinkPoseDownload
 
 
@@ -172,6 +173,7 @@ class InteractiveView:
 
         self.actuation = ActuationCSV(self, actuator)
         self.pose_download = LinkPoseDownload(self)
+        self.video_download = CSVVideoDownload(self)
         self.record_response()
         self.render()
 
@@ -221,15 +223,21 @@ class InteractiveView:
 
     def render(self):
         robot = self.robot
-        poses = robot.state_0.body_q.numpy()[robot.body_indices]
+        state = robot.state_0
+        poses = state.body_q.numpy()
+        tensions = robot.tension.numpy() if self.model_viewer is not None else robot.applied_tensions
+        self.video_download.record(robot.sim_time, poses, tensions)
+        self.draw_state(robot.sim_time, state, poses, tensions)
+
+    def draw_state(self, t, state, poses, tensions):
+        robot = self.robot
+        poses = poses[robot.body_indices]
         q = poses[:, None, 3:6]
         w = poses[:, None, 6:7]
-        tensions = robot.applied_tensions
         if self.model_viewer is not None:
-            self.model_viewer.begin_frame(robot.sim_time)
-            self.model_viewer.log_state(robot.state_0)
+            self.model_viewer.begin_frame(t)
+            self.model_viewer.log_state(state)
             self.model_viewer.end_frame()
-            tensions = robot.tension.numpy()
         with self.server.atomic():
             for mesh, pose in zip(self.meshes, poses):
                 mesh.position = pose[:3]
@@ -252,6 +260,7 @@ class InteractiveView:
                 line.thickness = 2 + 0.6 * tension
 
     def reset(self):
+        self.video_download.reset()
         self.robot.reset()
         for slider in self.sliders:
             slider.value = 0.0
@@ -263,6 +272,7 @@ class InteractiveView:
     def frame(self):
         self.actuation.process()
         self.pose_download.process()
+        self.video_download.process()
         if self.reset_requested.is_set():
             self.reset_requested.clear()
             self.reset()

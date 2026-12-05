@@ -235,6 +235,14 @@ to zero using the configured ramp. Reset clears the robot state and plot history
 Use the usual Newton configuration options, for example
 `python run.py --interactive -C maxwell --port 8090`. Ctrl-C ends the live session.
 
+To export a camera-view video, use **Load actuation CSV** and let the simulation
+reach the last CSV timestamp. Orbit or zoom to frame the arm, then select
+**Download CSV replay (MP4)**. The viewer samples the full run at 15 fps and
+uses your camera position, orientation, field of view, and aspect ratio for
+the whole clip. The shared scene shows the recorded replay during export and
+then resumes from its live state. Keep the browser connected. Video export was tested with Viser 1.1.1 and requires
+FFmpeg with the H.264 encoder `libx264` on the simulator's PATH.
+
 The [lockstep HTTP API](api/README.md) runs the configured Newton model for a remote MPC client.
 
 ## Routed cable pull and external contact

@@ -53,6 +53,7 @@ class ActuationCSV:
             action, uploaded = self.pending.get_nowait()
             if action == "clear":
                 self.data = None
+                self.view.video_download.reset()
                 for slider in self.view.sliders:
                     slider.disabled = False
                 self.view.zero_button.disabled = False
@@ -78,8 +79,8 @@ class ActuationCSV:
             except ValueError as exc:
                 self.status.content = f"**CSV not loaded:** {exc}"
                 continue
-            self.view.reset()
             self.data = data
+            self.view.reset()
             for slider in self.view.sliders:
                 slider.disabled = True
             self.view.zero_button.disabled = True
