@@ -16,39 +16,19 @@ import matplotlib.pyplot as plt
 import numpy as np
 import warp as wp
 import newton
-from tqdm import tqdm
 
 from actuation_csv import parse_actuation, parse_experiment
-from scipy.spatial.transform import Rotation
-import pyvista as pv
-from contact_objects import ContactSphere,ContactCylinder,ContactBox,ContactMesh
+from contact_objects import ContactMesh
 
-# contact_object = ContactSphere(
-#     radius = 0.01,
-#     position=wp.vec3(0.03, 0, -0.209),
-# )
-# contact_object = ContactCylinder(
-#     radius = 0.01,
-#     half_height=0.005,
-#     position=wp.vec3(0.03, 0, -0.209),
-#     quaternion=wp.vec4((0,1,0,1))
-# )
-# contact_object = ContactBox(
-#     hx = 0.03,
-#     hy = 0.03,
-#     hz = 0.001,
-#     position=wp.vec3(0.06, 0, -0.23),
-#     quaternion=wp.vec4((0,0.2,0,1))
-# )
-pv_mesh = pv.read("Curved_surface_V3.stl")
-pv_mesh = pv_mesh.scale([1e-3,1e-3,1e-3])
-pv_mesh = pv_mesh.rotate_x(90)
-pv_mesh = pv_mesh.rotate_y(-90)
-contact_object = ContactMesh(
-    pv_mesh = pv_mesh,
-    position=wp.vec3(0.06, 0.5*(pv_mesh.bounds[3]-pv_mesh.bounds[2]), -0.23),
-    mu=0,
-)
+
+def curved_fixture():
+    import trimesh
+    mesh = trimesh.load_mesh(Path(__file__).with_name("curved_fixture.obj"), process=False)
+    width = np.ptp(mesh.vertices[:, 1])
+    return ContactMesh(np.asarray(mesh.vertices, dtype=np.float32),
+                       np.asarray(mesh.faces, dtype=np.int32).ravel(),
+                       position=wp.vec3(0.06, 0.5 * width, -0.23), mu=0)
+
 
 def main():
     parser = argparse.ArgumentParser(description="Run the SpiRob simulation")
@@ -77,6 +57,8 @@ def main():
         type=Path,
         help="actuation CSV or postprocessed experimental cycle CSV",
     )
+    parser.add_argument("--interactive", action="store_true", help="Open the live tendon viewer")
+    parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--num-tendon", type=int, default=6)
     parser.add_argument("--ramp-time", type=float, default=0.5)
     parser.add_argument("--twist-stiffness", type=float, default=None)
@@ -100,6 +82,7 @@ def main():
     parser.add_argument("--alpha", type=float, default=0.3)
     parser.add_argument("--history-seconds", type=float, default=2.0)
     args = parser.parse_args()
+    contact_object = curved_fixture()
     model = args.constitutive
     if args.num_tendon < 1 or not math.isfinite(args.ramp_time) or args.ramp_time < 0:
         parser.error("num-tendon must be positive and ramp-time finite and nonnegative")
@@ -190,6 +173,11 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
 
+    if args.interactive:
+        from rendering import play
+        play(robot, args.port)
+        return
+
     rows, shapes = [], []
 
     def record():
@@ -214,7 +202,7 @@ def main():
     viewer = newton.viewer.ViewerUSD(output_path=f"spirob_sim_{args.name}.usd")
     viewer.set_model(robot.model)
 
-    for _ in tqdm(range(math.ceil(duration / robot.frame_dt))):
+    for _ in range(math.ceil(duration / robot.frame_dt)):
         robot.applied_tensions = values_at(robot.sim_time + robot.frame_dt)
         robot.advance_frame()
         record() #at each step

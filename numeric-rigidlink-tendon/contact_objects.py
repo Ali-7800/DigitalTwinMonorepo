@@ -72,7 +72,7 @@ class ContactBox(ContactObject):
 
 class ContactMesh(ContactObject):
     def __init__(self,
-                pv_mesh,
+                vertices, indices,
                 position=wp.vec3(0.03, 0, -0.209),
                 quaternion=wp.quat_identity(),
                 color=(1, 0, 0),
@@ -80,13 +80,5 @@ class ContactMesh(ContactObject):
                 density=1000,
                 mu=0.5) -> None:
         super().__init__(position, quaternion, color, fixed, density, mu)
-        # Extract (N, 3) float32 vertices and flattened int32 triangle indices
-        vertices = np.asarray(pv_mesh.points, dtype=np.float32)
-        indices = np.asarray(pv_mesh.regular_faces, dtype=np.int32).reshape(-1)
-        
-
-        # Create the Newton Mesh and attach it to a body
-        self.mesh = newton.Mesh(vertices,
-                                indices,
-                                )
+        self.mesh = newton.Mesh(vertices, indices)
         self.shape = "mesh"

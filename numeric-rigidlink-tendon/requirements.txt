@@ -1,0 +1,5 @@
+newton==1.8.0
+matplotlib
+trimesh
+usd-core
+viser

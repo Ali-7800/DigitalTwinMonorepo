@@ -8,10 +8,19 @@ from __future__ import annotations
 import math
 import csv
 from pathlib import Path
-import pyvista as pv
+from rendering import tapered_link_mesh
 import numpy as np
 import newton
 import warp as wp
+
+
+@wp.kernel
+def soft_limit_targets(q: wp.array(dtype=float), coordinates: wp.array(dtype=int),
+                      indices: wp.array(dtype=int), limit: float, targets: wp.array(dtype=float)):
+    i = wp.tid()
+    angle = q[coordinates[i]]
+    t = wp.clamp((wp.abs(angle) - 0.65 * limit) / (0.35 * limit), 0.0, 1.0)
+    targets[indices[i]] = -wp.sign(angle) * 0.2 * limit * t * t * (3.0 - 2.0 * t)
 
 
 @wp.kernel
@@ -173,7 +182,7 @@ class SpiRob:
         self.geometry_file = (
             Path(geometry_file)
             if geometry_file
-            else Path(__file__).with_name("taper_arm_geometry_joint.csv")
+            else Path(__file__).resolve().parents[1] / "numeric-rigidlink" / "taper_arm_geometry_joint.csv"
         )
         with self.geometry_file.open(newline="", encoding="utf-8-sig") as stream:
             measurements = list(csv.DictReader(stream))
@@ -272,7 +281,8 @@ class SpiRob:
         builder = newton.ModelBuilder(up_axis=newton.Axis.Z, gravity=(0.0, 0.0, 0.0))
 
         if contact_object is not None:
-            self.object_body = builder.add_body(
+            add_object = builder.add_link if contact_object.fixed else builder.add_body
+            self.object_body = add_object(
                 xform=contact_object.xform,
                 label="contact_object",
             )
@@ -308,10 +318,9 @@ class SpiRob:
                                         cfg=contact_object.cfg)
 
             if contact_object.fixed:
-                builder.add_joint_fixed(parent=-1,
-                                        child=self.object_body,
-                                        parent_xform=contact_object.xform,
-                                        )
+                joint = builder.add_joint_fixed(parent=-1, child=self.object_body,
+                                                parent_xform=contact_object.xform)
+                builder.add_articulation([joint], label="fixture")
         # The floor grid is visual only; the robot has a fixed base.
         joints = []
         bodies = []
@@ -341,29 +350,12 @@ class SpiRob:
                                                     is_visible=False),
                 
             )
-            #actual mesh segment for rendering
-            #Load and ensure pure triangles
-            pv_mesh = pv.read(r"segments/segment_{0}.stl".format(i+1)).triangulate()
-            pv_mesh = pv_mesh.scale([1e-2,1e-2,1e-2])
-            pv_mesh = pv_mesh.rotate_x(90)
-            # mesh = mesh.rotate_z(-90)
-            pv_mesh = pv_mesh.rotate_y(180)
-
-            # Extract (N, 3) float32 vertices and flattened int32 triangle indices
-            vertices = np.asarray(pv_mesh.points, dtype=np.float32)
-            indices = np.asarray(pv_mesh.regular_faces, dtype=np.int32).reshape(-1)
-            
-
-            # Create the Newton Mesh and attach it to a body
-            stl_mesh = newton.Mesh(vertices,
-                                   indices,
-                                    )
-            builder.add_shape_mesh(b,
-                                   mesh=stl_mesh,
-                                   color=(1, 1, 1),
-                                   cfg=newton.ModelBuilder.ShapeConfig(density=0,
-                                                                        has_shape_collision=False,
-                                                                        is_visible=True),)
+            builder.add_shape_mesh(
+                b, mesh=tapered_link_mesh(r, h), color=(0.45, 0.43, 0.98),
+                cfg=newton.ModelBuilder.ShapeConfig(
+                    density=0, has_shape_collision=False, has_particle_collision=False,
+                ),
+            )
 
             builder.body_mass[b] = mass
             bodies.append(b)
@@ -459,6 +451,9 @@ class SpiRob:
             [int(target_starts[j]) + axis for j in joints[1:] for axis in (0, 1)],
             dtype=np.int64,
         )
+        self.bend_q = wp.array(self.q_indices, dtype=int, device=self.model.device)
+        self.bend_targets = wp.array(self.target_indices, dtype=int, device=self.model.device)
+        self.bend_dofs = wp.array(self.dof_indices, dtype=int, device=self.model.device)
         self.plot_q = wp.clone(self.model.joint_q)
         self.plot_qd = wp.clone(self.model.joint_qd)
         self._original_q = self.model.joint_q.numpy().copy()
@@ -497,7 +492,7 @@ class SpiRob:
         self.pull = wp.zeros(n_t, dtype=float)
         self.L0 = wp.zeros(n_t, dtype=float)
         self._measure_lengths(self.state_0)
-        self.L0.assign(self.tendon_len.numpy())   # rest length from initial pose
+        wp.copy(self.L0, self.tendon_len)   # rest length from initial pose
 
     def _measure_lengths(self, state):
         self.tendon_len.zero_()
@@ -530,17 +525,9 @@ class SpiRob:
     def update_soft_limits(self):
         """Smoothly bias each joint drive inward near the nominal limit."""
         newton.eval_ik(self.model, self.state_0, self.plot_q, self.plot_qd)
-        angles = self.plot_q.numpy()[self.q_indices]
-        start = 0.65 * self.joint_limit
-        progress = np.clip(
-            (np.abs(angles) - start) / (self.joint_limit - start), 0.0, 1.0
-        )
-        smooth = progress * progress * (3.0 - 2.0 * progress)
-        targets = self.control.joint_target_q.numpy()
-        targets[self.target_indices] = (
-            -np.sign(angles) * (0.2 * self.joint_limit) * smooth
-        )
-        self.control.joint_target_q.assign(targets)
+        wp.launch(soft_limit_targets, dim=len(self.q_indices),
+                  inputs=[self.plot_q, self.bend_q, self.bend_targets,
+                          self.joint_limit, self.control.joint_target_q], device=self.model.device)
 
     def advance_frame(self, targets=None):
         if targets is not None:
