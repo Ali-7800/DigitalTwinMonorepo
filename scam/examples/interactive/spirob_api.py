@@ -1,0 +1,103 @@
+"""Headless, lockstep HTTP control for the force-driven SpiRob."""
+from __future__ import annotations
+
+import argparse
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException
+import numpy as np
+from pydantic import BaseModel, Field, FiniteFloat
+import uvicorn
+import warp as wp
+
+if __package__:
+    from .spirob_3d import MAX_TENDON_FORCE_N, SpiRob
+else:
+    from spirob_3d import MAX_TENDON_FORCE_N, SpiRob
+
+
+class StepCommand(BaseModel):
+    forces_n: list[FiniteFloat]
+    frames: int = Field(default=1, strict=True, ge=1, le=60)
+    expected_tick: int = Field(strict=True, ge=0)
+
+
+def create_app(device="cpu", num_tendon=6, ramp_time=0.5):
+    @asynccontextmanager
+    async def lifespan(app):
+        with wp.ScopedDevice(device):
+            app.state.robot = SpiRob(num_tendon=num_tendon, ramp_time=ramp_time)
+        app.state.tick = 0
+        yield
+
+    app = FastAPI(title="SpiRob simulation", lifespan=lifespan)
+
+    def observe():
+        robot = app.state.robot
+        pose = robot.state_0.body_q.numpy()[robot.body_indices[-1]]
+        # Rotate the local distal offset using Warp's (x, y, z, w) quaternion.
+        xyz, w = pose[3:6], pose[6]
+        offset = np.array([0.0, 0.0, -robot.segment_length / 2.0])
+        tip = pose[:3] + offset + 2.0 * np.cross(
+            xyz, np.cross(xyz, offset) + w * offset
+        )
+        return {
+            "tick": app.state.tick,
+            "sim_time_s": robot.sim_time,
+            "frame_dt_s": robot.frame_dt,
+            "ramp_time_s": robot.ramp_time,
+            "tip_xyz_m": tip.tolist(),
+            "applied_forces_n": robot.applied_tensions.tolist(),
+            "tendon_angles_deg": np.degrees(robot.tendon_angles).tolist(),
+            "max_force_n": MAX_TENDON_FORCE_N,
+        }
+
+    # Calls run on one event loop with no await inside a state transaction.
+    @app.get("/state")
+    async def state():
+        return observe()
+
+    @app.post("/step")
+    async def step(command: StepCommand):
+        if len(command.forces_n) != num_tendon or any(
+            not 0.0 <= force <= MAX_TENDON_FORCE_N for force in command.forces_n
+        ):
+            raise HTTPException(
+                422, f"Provide {num_tendon} forces in [0, {MAX_TENDON_FORCE_N}] N"
+            )
+        if command.expected_tick != app.state.tick:
+            raise HTTPException(409, "State changed. Read /state before stepping.")
+        targets = np.asarray(command.forces_n)
+        with wp.ScopedDevice(device):
+            for _ in range(command.frames):
+                app.state.robot.advance_frame(targets)
+                app.state.tick += 1
+        return observe()
+
+    @app.post("/reset")
+    async def reset():
+        with wp.ScopedDevice(device):
+            app.state.robot.reset()
+        # Keep the revision monotonic so commands issued before reset stay stale.
+        app.state.tick += 1
+        return observe()
+
+    return app
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device", default="cpu", help="cpu or cuda:0")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--num-tendon", type=int, default=6)
+    parser.add_argument("--ramp-time", type=float, default=0.5)
+    args = parser.parse_args()
+    uvicorn.run(
+        create_app(args.device, args.num_tendon, args.ramp_time),
+        host="127.0.0.1",
+        port=args.port,
+    )
+
+
+if __name__ == "__main__":
+    main()
