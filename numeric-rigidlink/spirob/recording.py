@@ -3,7 +3,7 @@
 from pathlib import Path
 import numpy as np
 from spirob.data import JOINT_STATE_SCHEMA, BRANCH_STATE_SCHEMA
-from rotations import inverse, product, rotate, rotation_exp, rotation_log
+from rotations import rotate, rotation_exp, rotation_log
 
 
 class StateRecorder:
