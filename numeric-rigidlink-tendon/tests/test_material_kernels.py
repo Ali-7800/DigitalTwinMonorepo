@@ -4,7 +4,10 @@ from types import SimpleNamespace
 import numpy as np
 import warp as wp
 
-from constitutive_models import FractionalKelvinVoigt, GeneralizedMaxwell
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[2] / "numeric-rigidlink"))
+from spirob.materials.warp_joint import FractionalKelvinVoigt, GeneralizedMaxwell
 
 
 class MaterialKernelTests(unittest.TestCase):

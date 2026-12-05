@@ -14,12 +14,6 @@ import warp as wp
 
 import numpy as np
 
-try:
-    from .spirob_3d import SpiRob
-except ImportError:
-    from spirob_3d import SpiRob
-
-
 @wp.kernel
 def maxwell_efforts(q: wp.array(dtype=float), coords: wp.array(dtype=int),
                     dofs: wp.array(dtype=int), decay: wp.array(dtype=float),
@@ -145,18 +139,3 @@ class FractionalKelvinVoigt:
                           self.factor, self.history, self.head, self.count, robot.control.joint_f],
                   device=robot.model.device)
         self.head = (self.head + 1) % self.capacity
-
-
-class ViscoelasticSpiRob(SpiRob):
-    def __init__(self, *, material_factory, **kwargs):
-        super().__init__(**kwargs)
-        self.material = material_factory((self.n - 1, 2), self.dt)
-
-    def reset(self):
-        super().reset()
-        self.material.reset()
-        self.control.joint_f.zero_()
-
-    def update_soft_limits(self):
-        super().update_soft_limits()
-        self.material.apply(self)

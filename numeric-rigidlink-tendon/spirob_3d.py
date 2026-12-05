@@ -386,6 +386,21 @@ class SpiRob:
         self.sim_time += self.frame_dt
 
 
+class ViscoelasticSpiRob(SpiRob):
+    def __init__(self, *, material_factory, **kwargs):
+        super().__init__(**kwargs)
+        self.material = material_factory((self.n - 1, 2), self.dt)
+
+    def reset(self):
+        super().reset()
+        self.material.reset()
+        self.control.joint_f.zero_()
+
+    def update_soft_limits(self):
+        super().update_soft_limits()
+        self.material.apply(self)
+
+
 def main():
     from run import main as run
 

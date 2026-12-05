@@ -122,8 +122,8 @@ def main():
         twist_stiffness=args.twist_stiffness,
     )
     try:
-        from constitutive_models import (
-            ViscoelasticSpiRob,
+        from spirob_3d import ViscoelasticSpiRob
+        from spirob.materials.warp_joint import (
             Linear,
             GeneralizedMaxwell,
             FractionalKelvinVoigt,
