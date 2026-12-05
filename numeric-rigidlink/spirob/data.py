@@ -100,7 +100,6 @@ def parse_experiment(content, count, maximum=50):
 
 from dataclasses import dataclass
 from pathlib import Path
-from spirob.geometry import MAX_TENDON_FORCE_N
 
 NEWTONS_PER_KGF = 9.80665
 
