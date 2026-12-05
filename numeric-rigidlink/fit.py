@@ -1,6 +1,5 @@
 """Fit a supported rod model using the shared fitting package."""
 
-import inspect
 from pathlib import Path
 import click
 from spirob.config import (
