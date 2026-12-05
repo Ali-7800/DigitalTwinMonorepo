@@ -183,7 +183,7 @@ class SpiRob:
         self.geometry_file = (
             Path(geometry_file)
             if geometry_file
-            else Path(__file__).resolve().parents[1] / "numeric-rigidlink" / "taper_arm_geometry_joint.csv"
+            else Path(__file__).resolve().parents[1] / "numeric-rigidlink" / "assets" / "taper_arm_geometry_joint.csv"
         )
         with self.geometry_file.open(newline="", encoding="utf-8-sig") as stream:
             measurements = list(csv.DictReader(stream))
