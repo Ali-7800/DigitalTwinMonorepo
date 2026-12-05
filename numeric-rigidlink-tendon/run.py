@@ -122,7 +122,7 @@ def main():
         twist_stiffness=args.twist_stiffness,
     )
     try:
-        from spirob_3d import ViscoelasticSpiRob
+        from solvers.routed import RoutedSpiRob
         from spirob.materials.warp_joint import (
             Linear,
             GeneralizedMaxwell,
@@ -134,7 +134,7 @@ def main():
             or args.equilibrium_stiffness <= 0
         ):
             raise ValueError("equilibrium stiffness must be finite and positive")
-        from spirob_3d import SpiRob
+        from solvers.newton import SpiRob
 
         model_class = SpiRob
         options["stiffness"] = args.equilibrium_stiffness
@@ -161,14 +161,14 @@ def main():
                 "alpha": args.alpha,
                 "history_seconds": args.history_seconds,
             }
-            probe = SpiRob(stiffness=args.equilibrium_stiffness,contact_object=contact_object)
+            probe = SpiRob(stiffness=args.equilibrium_stiffness)
             fractional_coefficient = (
                 args.fractional_coefficient * 2 / probe.bending_compliance
             )
             factory = lambda shape, dt: FractionalKelvinVoigt(
                 shape, dt, fractional_coefficient, args.alpha, args.history_seconds
             )
-        robot = ViscoelasticSpiRob(**options, material_factory=factory,contact_object=contact_object)
+        robot = RoutedSpiRob(**options, material_factory=factory, scene_objects=(contact_object,) if contact_object else ())
     except ValueError as exc:
         parser.error(str(exc))
 
@@ -191,7 +191,7 @@ def main():
             [
                 robot.sim_time,
                 *tip,
-                *robot.applied_tensions,
+                *(robot.applied_tensions / 60),
                 *values_at(robot.sim_time),
                 *tension,                   #actual tension [N]
                 *poses.ravel(),
@@ -205,7 +205,7 @@ def main():
 
     try:
         for _ in range(math.ceil(duration / robot.frame_dt)):
-            robot.applied_tensions = values_at(robot.sim_time + robot.frame_dt)
+            robot.applied_tensions = 60 * values_at(robot.sim_time + robot.frame_dt)
             robot.advance_frame()
             record() #at each step
             viewer.begin_frame(robot.sim_time)
@@ -216,9 +216,10 @@ def main():
     
     args.output.mkdir(parents=True, exist_ok=True)
     prefix = args.output / model
-    parameters = inspect.signature(model_class).bind(**options)
+    parameters = inspect.signature(model_class).bind(**{k: v for k, v in options.items() if k != "tip_shape"})
     parameters.apply_defaults()
-    geometry_and_solver = dict(parameters.arguments)
+    geometry_and_solver = dict(parameters.arguments, tip_shape=args.tip_shape)
+    geometry_and_solver.pop("scene_objects", None)
     if geometry_and_solver["twist_stiffness"] is None:
         geometry_and_solver["twist_stiffness"] = geometry_and_solver["stiffness"]
     configuration = {
@@ -287,7 +288,7 @@ def main():
 
     for i in range(n_t):
         if np.any(result[:, c_cmd + i] != 0):       # skip all-zero tendons
-            axes[1].plot(result[:, 0], result[:, c_cmd + i]*robot.max_pull*robot.k_len,"--r", label=f"tendon {i + 1}")
+            axes[1].plot(result[:, 0], result[:, c_cmd + i]*robot.max_pull*robot.cables.k_len,"--r", label=f"tendon {i + 1}")
     axes[1].set_ylabel("Command (normalized)")
     axes[1].legend(loc="upper left")
 

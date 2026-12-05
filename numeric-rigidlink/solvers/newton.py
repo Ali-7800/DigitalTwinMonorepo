@@ -40,6 +40,8 @@ def anneal_joint_velocities(velocity: wp.array(dtype=float), factor: float):
 
 
 class SpiRob:
+    measured_link_layout = False
+
     def __init__(
         self,
         *,
@@ -153,13 +155,20 @@ class SpiRob:
 
         # Model coordinates in meters, +Z upward. The arm hangs from the origin.
         base_z = 0.0
-        builder = newton.ModelBuilder(up_axis=newton.Axis.Z, gravity=(0.0, 0.0, -9.81))
+        self.gravity_z = 0.0 if self.measured_link_layout else -9.81
+        builder = newton.ModelBuilder(up_axis=newton.Axis.Z, gravity=(0.0, 0.0, self.gravity_z))
+        if self.measured_link_layout:
+            # Keep fixture and link indices in the order of the measured XPBD model.
+            self.scene_handles = register_objects(builder, scene_objects)
         # The floor grid is visual only; the robot has a fixed base.
         joints = []
         bodies = []
         h = self.segment_length / 2.0
         for i in range(links):
             z = base_z - (i + 0.5) * self.segment_length
+            if self.measured_link_layout:
+                h = self.segment_lengths[i] / 2
+                z = base_z - np.sum(self.segment_lengths[:i]) - 0.5 * h
             r = float(self.radii[i])
             b = builder.add_link(
                 xform=wp.transform(p=wp.vec3(0.0, 0.0, z), q=wp.quat_identity()),
@@ -175,8 +184,15 @@ class SpiRob:
                 b,
                 radius=r,
                 half_height=h,
-                cfg=newton.ModelBuilder.ShapeConfig(density=density),
+                cfg=newton.ModelBuilder.ShapeConfig(density=density, is_visible=not self.measured_link_layout),
             )
+            if self.measured_link_layout:
+                from visualization.routed import tapered_link_mesh
+
+                mesh = tapered_link_mesh(r, tip_shape=self.tip_shape if i == links - 1 else None)
+                builder.add_shape_mesh(b, mesh=mesh, color=(0.45, 0.43, 0.98),
+                                       cfg=newton.ModelBuilder.ShapeConfig(
+                                           density=0, has_shape_collision=False, has_particle_collision=False))
             builder.body_mass[b] = mass
             bodies.append(b)
             if i == 0:
@@ -245,7 +261,8 @@ class SpiRob:
         self.body_indices = np.asarray(bodies, dtype=np.int64)
         builder.color()
 
-        self.scene_handles = register_objects(builder, scene_objects)
+        if not self.measured_link_layout:
+            self.scene_handles = register_objects(builder, scene_objects)
         self.joint_loads = joint_loads
         if joint_loads is None and apply_body_loads is None:
             self.joint_loads = joint_tendon_efforts

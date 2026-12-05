@@ -53,7 +53,7 @@ def play(robot, port):
         sliders = [
             viewer.server.gui.add_slider(f"Tendon {i + 1} pull (mm)", min=0.0,
                                          max=robot.max_pull * 1000, step=0.1, initial_value=0.0)
-            for i in range(robot.n_t)
+            for i in range(len(robot.tendon_angles))
         ]
         viewer.server.gui.add_button("Reset robot").on_click(lambda _: reset.set())
         while viewer.is_running():
@@ -65,7 +65,7 @@ def play(robot, port):
                     slider.value = 0.0
             if viewer.should_step():
                 pull_mm = np.array([slider.value for slider in sliders])
-                robot.advance_frame(pull_mm * robot.command_scale / (1000 * robot.max_pull))
+                robot.advance_frame(pull_mm)
             viewer.begin_frame(robot.sim_time)
             viewer.log_state(robot.state_0)
             viewer.end_frame()
