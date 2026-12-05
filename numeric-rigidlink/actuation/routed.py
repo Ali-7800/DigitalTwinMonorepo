@@ -4,29 +4,9 @@ import numpy as np
 import warp as wp
 
 
-# Newton/Warp spatial vector convention: verify for your Newton version.
-# True  -> spatial_top = linear, spatial_bottom = angular
-# False -> spatial_top = angular, spatial_bottom = linear (old warp.sim style)
-LINEAR_FIRST = wp.constant(True)
-
-
 @wp.func
 def point_velocity(qd: wp.spatial_vector, com_w: wp.vec3, p: wp.vec3):
-    top = wp.spatial_top(qd)
-    bot = wp.spatial_bottom(qd)
-    v = top
-    w = bot
-    if not LINEAR_FIRST:
-        v = bot
-        w = top
-    return v + wp.cross(w, p - com_w)
-
-
-@wp.func
-def make_wrench(f: wp.vec3, tau: wp.vec3):
-    if LINEAR_FIRST:
-        return wp.spatial_vector(f, tau)
-    return wp.spatial_vector(tau, f)
+    return wp.spatial_top(qd) + wp.cross(wp.spatial_bottom(qd), p - com_w)
 
 
 @wp.func
@@ -111,8 +91,8 @@ def tendon_force_kernel(
     f0 = T * dirn          # span pulls p0 toward p1
     f1 = -T * dirn         # and p1 toward p0
 
-    wp.atomic_add(body_f, b0, make_wrench(f0, wp.cross(p0 - c0, f0)))
-    wp.atomic_add(body_f, b1, make_wrench(f1, wp.cross(p1 - c1, f1)))
+    wp.atomic_add(body_f, b0, wp.spatial_vector(f0, wp.cross(p0 - c0, f0)))
+    wp.atomic_add(body_f, b1, wp.spatial_vector(f1, wp.cross(p1 - c1, f1)))
 
 
 class RoutedTendons:
@@ -129,7 +109,7 @@ class RoutedTendons:
             guide_local[:, k, 1] = r * np.sin(robot.tendon_angles)
             # z = 0: guide at the link center. Replace with real hole positions.
         self.n_t, self.n_spans = n_t, robot.n - 1
-        self.guide_body = wp.array(robot.body_indices.astype(np.int32), dtype=int)
+        self.guide_body = wp.array(robot.body_indices, dtype=int)
         self.guide_local = wp.array(guide_local, dtype=wp.vec3)
         self.tendon_len = wp.zeros(n_t, dtype=float)
         self.tendon_ldot = wp.zeros(n_t, dtype=float)
