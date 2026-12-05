@@ -1,30 +1,38 @@
-"""Procedural link visuals adapted from GazzolaLab/ElasticaSCAM examples/interactive."""
+"""Procedural visuals from axial sections of the printed CAD links."""
+
+from functools import lru_cache
+from pathlib import Path
 
 import newton
 import numpy as np
 
 
-def tapered_link_mesh(radius, half_length, sides=32):
-    """Create a recessed link with tapered sides and conical joint ends."""
-    angles = np.arange(sides) * (2.0 * np.pi / sides)
-    # The small axial gap and narrow ends leave room for neighboring links to bend.
-    rings = [(-0.94 * half_length, 0.10 * radius),
-             (-0.30 * half_length, 0.94 * radius),
-             (0.30 * half_length, radius),
-             (0.94 * half_length, 0.10 * radius)]
-    vertices = [(r * np.cos(a), r * np.sin(a), z) for z, r in rings for a in angles]
-    vertices.extend([(0.0, 0.0, rings[0][0]), (0.0, 0.0, rings[-1][0])])
-    faces = []
-    for ring in range(len(rings) - 1):
-        for i in range(sides):
-            a, b = ring * sides + i, ring * sides + (i + 1) % sides
-            c, d = a + sides, b + sides
-            faces.extend((a, b, d, a, d, c))
-    for i in range(sides):
-        j = (i + 1) % sides
-        faces.extend((4 * sides, j, i, 4 * sides + 1, 3 * sides + i, 3 * sides + j))
-    return newton.Mesh(np.asarray(vertices, dtype=np.float32),
-                       np.asarray(faces, dtype=np.int32), compute_inertia=False)
+@lru_cache(maxsize=1)
+def _profiles():
+    return np.loadtxt(Path(__file__).with_name("link_profiles.csv"), delimiter=",", skiprows=1)
+
+
+def tapered_link_mesh(radius, half_length, *, link_number, sides=64):
+    """Revolve the printed link's outer wall and central bore about local Z."""
+    profiles = _profiles()
+    section = profiles[profiles[:, 0] == link_number]
+    if not len(section):
+        raise ValueError(f"No printed profile for link {link_number}")
+    z = section[:, 1] * half_length
+    heights = np.concatenate((z, z[::-1]))
+    radii = radius * np.concatenate((section[:, 2], section[::-1, 3]))
+    angles = np.arange(sides) * (2 * np.pi / sides)
+    x = radii[:, None] * np.cos(angles)
+    y = radii[:, None] * np.sin(angles)
+    vertices = np.stack((x, y, np.broadcast_to(heights[:, None], x.shape)), axis=-1)
+    # The return path down the bore and the wrap to the first ring close both ends.
+    a = np.arange(x.size).reshape(x.shape)
+    b = np.roll(a, -1, axis=1)
+    c = np.roll(a, -1, axis=0)
+    d = np.roll(c, -1, axis=1)
+    triangles = np.stack((a, b, d, a, d, c), axis=-1)
+    return newton.Mesh(vertices.reshape(-1, 3).astype(np.float32),
+                       triangles.ravel().astype(np.int32), compute_inertia=False)
 
 
 def play(robot, port):

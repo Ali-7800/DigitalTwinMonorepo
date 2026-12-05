@@ -351,7 +351,7 @@ class SpiRob:
                 
             )
             builder.add_shape_mesh(
-                b, mesh=tapered_link_mesh(r, h), color=(0.45, 0.43, 0.98),
+                b, mesh=tapered_link_mesh(r, h, link_number=i + 1), color=(0.45, 0.43, 0.98),
                 cfg=newton.ModelBuilder.ShapeConfig(
                     density=0, has_shape_collision=False, has_particle_collision=False,
                 ),
