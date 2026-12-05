@@ -261,77 +261,70 @@ def build_newton_robot(
         twist_stiffness=args.twist_stiffness,
     )
     options.update(getattr(args, "robot_options", {}))
-    try:
-        from solvers.newton import ViscoelasticSpiRob
-        from spirob.materials import (
-            Linear,
-            GeneralizedMaxwell,
-            FractionalKelvinVoigt,
-        )
+    from solvers.newton import ViscoelasticSpiRob
+    from spirob.materials import (
+        Linear,
+        GeneralizedMaxwell,
+        FractionalKelvinVoigt,
+    )
 
-        if not np.isfinite(args.equilibrium_stiffness).all() or np.any(
-            np.asarray(args.equilibrium_stiffness) <= 0
-        ):
-            raise ValueError("equilibrium stiffness must be finite and positive")
-        options["stiffness"] = args.equilibrium_stiffness
-        actuator = getattr(args, "actuation", {})
-        routed = actuator.get("mode") == "routed"
-        if routed:
-            from solvers.routed import RoutedSpiRob
-            from spirob.materials.warp_joint import Linear, GeneralizedMaxwell, FractionalKelvinVoigt
-            if joint_loads is not None or apply_body_loads is not None:
-                raise ValueError("Routed tendons supply their own load provider")
-            if actuator.get("fixture") == "post":
-                from scene import cylindrical_post
-                scene_objects = (*scene_objects, cylindrical_post())
-        if model == "linear":
-            material = {}
-            factory = Linear
-        elif model == "maxwell":
-            material = {
-                "branch_stiffness": args.branch_stiffness,
-                "relaxation_time": args.relaxation_time,
-            }
-            geometry = read_link_geometry(
-                options.get("geometry_file") or DEFAULT_GEOMETRY,
-                options.get("links", 20),
-            )
-            _, compliance = section_properties(*geometry)
-            branch_stiffness = (
-                np.asarray(args.branch_stiffness)[:, None] * 2 / compliance[None, :]
-            )
-            factory = lambda shape, dt: GeneralizedMaxwell(
-                shape, dt, branch_stiffness, args.relaxation_time
-            )
-        else:
-            material = {
-                "coefficient": args.fractional_coefficient,
-                "alpha": args.alpha,
-                "history_seconds": args.history_seconds,
-            }
-            geometry = read_link_geometry(
-                options.get("geometry_file") or DEFAULT_GEOMETRY,
-                options.get("links", 20),
-            )
-            _, compliance = section_properties(*geometry)
-            fractional_coefficient = args.fractional_coefficient * 2 / compliance
-            factory = lambda shape, dt: FractionalKelvinVoigt(
-                shape, dt, fractional_coefficient, args.alpha, args.history_seconds
-            )
-        load_options = {"joint_loads": joint_loads} if joint_loads is not None else {}
-        if routed:
-            cable_options = {key: actuator[key] for key in ("tip_shape", "k_len", "c_len", "max_pull")
-                             if key in actuator}
-            robot = RoutedSpiRob(**options, **cable_options, scene_objects=scene_objects,
-                                 material_factory=factory)
-        else:
-            robot = ViscoelasticSpiRob(
-                scene_objects=scene_objects, apply_body_loads=apply_body_loads,
-                **load_options, **options, material_factory=factory,
-                plasticity=getattr(args, "plasticity_factory", None),
-            )
-    except ValueError as exc:
-        raise ValueError(str(exc))
+    if not np.isfinite(args.equilibrium_stiffness).all() or np.any(
+        np.asarray(args.equilibrium_stiffness) <= 0
+    ):
+        raise ValueError("equilibrium stiffness must be finite and positive")
+    options["stiffness"] = args.equilibrium_stiffness
+    actuator = getattr(args, "actuation", {})
+    routed = actuator.get("mode") == "routed"
+    if routed:
+        from solvers.routed import RoutedSpiRob
+        from spirob.materials.warp_joint import Linear, GeneralizedMaxwell, FractionalKelvinVoigt
+        if joint_loads is not None or apply_body_loads is not None:
+            raise ValueError("Routed tendons supply their own load provider")
+        if actuator.get("fixture") == "post":
+            from scene import cylindrical_post
+            scene_objects = (*scene_objects, cylindrical_post())
+    if model != "linear":
+        geometry = read_link_geometry(
+            options.get("geometry_file") or DEFAULT_GEOMETRY,
+            options.get("links", 20),
+        )
+        _, compliance = section_properties(*geometry)
+    if model == "linear":
+        material = {}
+        factory = Linear
+    elif model == "maxwell":
+        material = {
+            "branch_stiffness": args.branch_stiffness,
+            "relaxation_time": args.relaxation_time,
+        }
+        branch_stiffness = (
+            np.asarray(args.branch_stiffness)[:, None] * 2 / compliance[None, :]
+        )
+        factory = lambda shape, dt: GeneralizedMaxwell(
+            shape, dt, branch_stiffness, args.relaxation_time
+        )
+    else:
+        material = {
+            "coefficient": args.fractional_coefficient,
+            "alpha": args.alpha,
+            "history_seconds": args.history_seconds,
+        }
+        fractional_coefficient = args.fractional_coefficient * 2 / compliance
+        factory = lambda shape, dt: FractionalKelvinVoigt(
+            shape, dt, fractional_coefficient, args.alpha, args.history_seconds
+        )
+    load_options = {"joint_loads": joint_loads} if joint_loads is not None else {}
+    if routed:
+        cable_options = {key: actuator[key] for key in ("tip_shape", "k_len", "c_len", "max_pull")
+                         if key in actuator}
+        robot = RoutedSpiRob(**options, **cable_options, scene_objects=scene_objects,
+                             material_factory=factory)
+    else:
+        robot = ViscoelasticSpiRob(
+            scene_objects=scene_objects, apply_body_loads=apply_body_loads,
+            **load_options, **options, material_factory=factory,
+            plasticity=getattr(args, "plasticity_factory", None),
+        )
 
     return robot, options, material
 
