@@ -300,18 +300,18 @@ class InteractiveView:
         self.render()
 
 
-def run_viewer(robot, port, *, actuator=None, panel_port=8010, panel_host="127.0.0.1"):
+def run_viewer(robot, port, *, actuator=None, panel_port=8010, panel_host="0.0.0.0"):
     try:
         import viser
     except ImportError as exc:
         raise ValueError("Install viser>=1.1,<2 to use --interactive") from exc
     model_viewer = None
     if hasattr(robot, "cables"):
-        model_viewer = newton.viewer.ViewerViser(host="127.0.0.1", port=port)
+        model_viewer = newton.viewer.ViewerViser(host="0.0.0.0", port=port)
         model_viewer.set_model(robot.model)
         server = model_viewer.server
     else:
-        server = viser.ViserServer(host="127.0.0.1", port=port)
+        server = viser.ViserServer(host="0.0.0.0", port=port)
     try:
         view = InteractiveView(robot, server, model_viewer=model_viewer, actuator=actuator)
         with ExitStack() as stack:

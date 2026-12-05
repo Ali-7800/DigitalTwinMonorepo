@@ -276,8 +276,9 @@ directory. The routed workflow was tested with Newton 1.8.0.
 
 ### Interactive debug board
 
-With `--interactive`, open the Viser GUI at http://127.0.0.1:8080 and the
-shared debug panel at http://127.0.0.1:8010. Both use the same running twin.
+With `--interactive`, both servers bind to `0.0.0.0`. From the lab network, open the
+Viser GUI at `http://<simulation-host>:8080` and the shared debug panel at
+`http://<simulation-host>:8010`. Both use the same running twin.
 Start Continuous interaction to take over tendon targets. Stop releases the
 targets to zero and returns control to the viewer. The panel uses kgf and shows
 simulated applied force. Motor channels follow the model's ring mapping.
@@ -285,5 +286,4 @@ CSV playback owns the inputs until cleared. The panel supports the six-tendon
 force-driven model. Routed pull control, PID Multi, winding, and Xbox are disabled.
 
 Use `--no-debug-board` for the viewer alone or `--debug-board-port PORT` to
-change the panel port. To use a tablet on the trusted lab network, bind the
-panel with `--debug-board-host 0.0.0.0` and open the simulation host's address.
+change the panel port. Use `--debug-board-host` to override the panel bind address.

@@ -20,7 +20,7 @@ from simulation import build_simulation, newton_args
 @click.option("--interactive", is_flag=True, help="Open the live Newton tendon controls in Viser.")
 @click.option("--no-debug-board", is_flag=True, help="Disable the interactive twin control panel.")
 @click.option("--debug-board-port", type=click.IntRange(1, 65535), default=8010, show_default=True)
-@click.option("--debug-board-host", default="127.0.0.1", show_default=True)
+@click.option("--debug-board-host", default="0.0.0.0", show_default=True)
 @click.option("--port", type=click.IntRange(1, 65535), default=8080, show_default=True,
               help="Local port for the interactive viewer.")
 @click.option(
