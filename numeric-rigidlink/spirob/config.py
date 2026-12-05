@@ -217,8 +217,17 @@ def from_legacy_newton(raw):
         for key in ("twist_stiffness", "joint_limit_deg")
         if key in params
     }
+    actuator = deepcopy(raw.get("routed_actuation", {}))
+    if "k_len" in params and "max_pull" in params:
+        # The standalone tendon runner called its normalized shortening a force.
+        actuator = {key: params.pop(key) for key in ("k_len", "c_len", "max_pull", "tip_shape")
+                    if key in params}
+        actuator.update(mode="routed", fixture=raw.get("fixture", "none"),
+                        input_units="legacy_normalized",
+                        legacy_command_scale=params.pop("command_scale", 1.0))
+        params.pop("contact_object", None)
     return dict(
-        **({"actuation": deepcopy(raw["routed_actuation"])} if "routed_actuation" in raw else {}),
+        **({"actuation": actuator} if actuator else {}),
         schema_version=1,
         solver={
             "name": "newton",
@@ -309,6 +318,11 @@ def validate_runtime(config):
         if actuator.get("input_units", "mm") not in ("mm", "legacy_normalized"):
             raise ValueError("input_units must be mm or legacy_normalized")
         supported = {"mode", "fixture", "tip_shape", "k_len", "c_len", "max_pull", "input_units"}
+        if actuator.get("input_units") == "legacy_normalized":
+            supported.add("legacy_command_scale")
+            scale = actuator.get("legacy_command_scale", 1.0)
+            if not isinstance(scale, (int, float)) or not np.isfinite(scale) or scale <= 0:
+                raise ValueError("legacy_command_scale must be finite and positive")
     else:
         supported = {"mode"}
     if actuator.keys() - supported:

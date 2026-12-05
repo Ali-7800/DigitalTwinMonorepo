@@ -24,6 +24,7 @@ def run_dynamic(args, *, record_state=None):
     routed = actuator.get("mode") == "routed"
     max_pull_mm = actuator.get("max_pull", 0.06) * 1000.0
     legacy_input = routed and actuator.get("input_units") == "legacy_normalized"
+    legacy_scale = max_pull_mm / actuator.get("legacy_command_scale", 1.0)
     if args.num_tendon < 1 or not math.isfinite(args.ramp_time) or args.ramp_time < 0:
         raise ValueError(
             "num-tendon must be positive and ramp-time finite and nonnegative"
@@ -37,21 +38,21 @@ def run_dynamic(args, *, record_state=None):
             content = args.input.read_bytes()
             header = content.splitlines()[0].decode("utf-8-sig") if content else ""
             if "cycle_elapsed_s" in header:
-                if routed:
+                if routed and not legacy_input:
                     raise ValueError("Measured load CSVs provide force; routed input requires commanded cable pull")
                 data = parse_experiment(content, args.num_tendon)
             else:
                 maximum = max_pull_mm if routed else 50
-                data = parse_actuation(content, args.num_tendon, 1 if legacy_input else maximum)
-                if legacy_input:
-                    data[:, 1:] *= max_pull_mm
+                data = parse_actuation(content, args.num_tendon, 50 if legacy_input else maximum)
+            if legacy_input:
+                data[:, 1:] *= legacy_scale
         except (OSError, UnicodeDecodeError, ValueError) as exc:
             raise ValueError(str(exc))
         duration = args.duration if args.duration is not None else data[-1, 0]
     else:
         duration = args.duration if args.duration is not None else 2.0
         target = np.zeros(args.num_tendon)
-        target[0] = max_pull_mm if routed else 1.0
+        target[0] = (legacy_scale if legacy_input else max_pull_mm) if routed else 1.0
         data = np.array(
             [[0, *np.zeros(args.num_tendon)], [max(args.ramp_time, 1e-9), *target]]
         )

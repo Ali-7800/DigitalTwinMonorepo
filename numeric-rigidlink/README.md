@@ -199,9 +199,8 @@ function and an `apply_body_loads(robot, state, dt)` function to
 `simulation.build_simulation`. Scene callbacks run before model finalization.
 The body-load callback runs after force clearing on each substep. The default
 uses the ideal tendon joint moments. Supplying a body-load provider replaces that
-default. Supply both providers explicitly to combine them. Scene objects and custom
-load providers are Python dependencies; importing a routed-tendon configuration
-will require the follow-up PR.
+default. Supply both providers explicitly to combine them. Custom scene objects and load providers are Python dependencies. The routed
+preset below assembles the built-in guide loads and optional post.
 
 ## Verification and data contracts
 
@@ -254,9 +253,10 @@ python run.py --config configs/routed.json --input pull.csv --usd --output outpu
 Routed CSV input uses `time_s,tendon_1,...,tendon_6` with commanded shortening
 in **millimeters**. The default ramp pulls the first cable 60 mm over 0.5 s and
 holds. Output separates `command_*_mm` from calculated `tension_*_N`. For
-a historical normalized pull CSV in the range 0–1, set
+a historical normalized pull CSV, set
 `actuation.input_units` to `legacy_normalized` in a copy of the preset. A value
-of 1 then requests `max_pull` meters. Experimental load files in kgf belong to
+of 1 then requests `max_pull` meters at the original default scale. Standalone
+tendon-run JSONs select this legacy conversion automatically. New experimental load files in kgf belong to
 force replay. The ramp/hold force-profile generator is available with
 `python -m actuation.make_actuation --help`.
 
