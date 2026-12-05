@@ -1,5 +1,9 @@
 """Counter-bend SpiRob and verify vertical alignment at 0.1 kgf per tendon.
 
+Pass signed probe offsets, e.g. --m0 0.1 --m5 -0.3, for one manual cycle.
+Unspecified tendons stay at baseline. Payout saturates at zero tension.
+Without motor arguments the original automatic procedure runs.
+
 The mocap frame must have +Z aligned with gravity-up. This standalone debug
 run stops force control on exit.
 """
@@ -18,6 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = (0.1,) * 6
+INCREMENT_RATE_KGF_S = 0.5
+DECREMENT_RATE_KGF_S = 0.1
 MAX_RUN_S = 100.0
 SETTLE_S = 0.5
 FORCE_TOL_KGF = 0.02
@@ -145,8 +151,47 @@ def relative_pose(msg, tip_axis=None):
     return (*xyz, dx * scale, dy * scale)
 
 
+class ManualProbe:
+    def __init__(self, peaks):
+        self.peaks = tuple(peaks)
+        self.phase = "baseline"
+        self.elapsed = 0.0
+        self.previous = None
+        self.stable_since = None
+
+    def command(self, now, forces):
+        dt = 0 if self.previous is None else min(now - self.previous, 0.05)
+        self.previous = now
+        self.elapsed += dt
+        start, end = TARGETS, TARGETS
+        if self.phase == "probe":
+            end = self.peaks
+        elif self.phase == "return":
+            start = self.peaks
+        targets = []
+        for a, b in zip(start, end):
+            if b >= a:
+                targets.append(min(b, a + INCREMENT_RATE_KGF_S * self.elapsed))
+            else:
+                targets.append(max(b, a - DECREMENT_RATE_KGF_S * self.elapsed))
+        phase = self.phase
+        settled = tuple(targets) == end and all(
+            abs(f - b) <= FORCE_TOL_KGF for f, b in zip(forces, end))
+        if settled:
+            if self.stable_since is None:
+                self.stable_since = now
+            hold = PROBE_ON_S if phase == "probe" else SETTLE_S
+            if now - self.stable_since >= hold:
+                self.phase = {"baseline": "probe", "probe": "return", "return": "done"}[phase]
+                self.elapsed = 0.0
+                self.stable_since = None
+        else:
+            self.stable_since = None
+        return phase, targets
+
+
 def home(controller, poll_pose, write_row, xy_tol_mm, deadline, known_tendon=None,
-         tilt_tol_deg=None):
+         tilt_tol_deg=None, manual=None):
     start = deadline - MAX_RUN_S
     first = last = None
     stable = deque()
@@ -172,6 +217,8 @@ def home(controller, poll_pose, write_row, xy_tol_mm, deadline, known_tendon=Non
                 continue
             if not controller.ready():
                 stable.clear()
+                if manual is not None and last is not None:
+                    return "load-cell data lost", first, last
                 if last is not None:
                     # Native PID pauses stale channels while it waits for fresh readings.
                     controller.command(TARGETS, True, min(0.15, deadline - now))
@@ -180,21 +227,29 @@ def home(controller, poll_pose, write_row, xy_tol_mm, deadline, known_tendon=Non
             tilt_xy = pose[1][3:]
             feedback = (*tilt_xy, -1.0) if angle_stage else xyz
             tolerance = tilt_tol_deg if angle_stage else xy_tol_mm
-            phase, targets = sequence.command(now, deadline, feedback, tolerance)
-            controller.command(targets, True, min(0.15, deadline - now))
             forces = tuple(channel[0] for channel in controller.pid_status())
+            if len(forces) != 6 or not all(math.isfinite(force) for force in forces):
+                return "invalid load-cell reading", first, last
+            if manual is None:
+                phase, targets = sequence.command(now, deadline, feedback, tolerance)
+            else:
+                phase, targets = manual.command(now, forces)
+            controller.command(targets, True, min(0.15, deadline - now))
         except RuntimeError as error:
             return f"controller fault: {error}", first, last
-        if not all(math.isfinite(force) for force in forces):
-            return "invalid load-cell reading", first, last
         stamp = pose[0]
         tilt = math.hypot(*tilt_xy) if tilt_xy else None
         x, y, z = xyz
         lateral = math.hypot(x, y)
         error = max(abs(force - target) for force, target in zip(forces, TARGETS))
-        write_row((now - start, "angle" if angle_stage else "position", phase,
+        stage = "manual" if manual is not None else ("angle" if angle_stage else "position")
+        write_row((now - start, stage, phase,
                    *xyz, lateral, tilt, *targets, *forces))
         last = (now, lateral, z, forces, tilt)
+        if manual is not None:
+            if manual.phase == "done":
+                return "probe complete", first, last
+            continue
         if phase == "verify" and verification_started is None:
             verification_started = now
         if (angle_stage and phase == "verify" and now - verification_started >= RETRY_SETTLE_S
@@ -248,7 +303,26 @@ def main():
                              help="Home tip position only.")
     parser.set_defaults(tip_axis="z")
     parser.add_argument("--tilt-tol-deg", type=positive_float, default=2.0)
+    for i in range(6):
+        parser.add_argument(f"--m{i}", type=float, metavar="DELTA_KGF",
+                            help=f"Probe motor {i} by a signed offset from 0.1 kgf.")
     args = parser.parse_args()
+    offsets = [getattr(args, f"m{i}") for i in range(6)]
+    manual = None
+    if any(delta is not None for delta in offsets):
+        if args.known_tendon is not None:
+            parser.error("--known-tendon applies only to automatic homing")
+        if not all(math.isfinite(v) for v in offsets if v is not None):
+            parser.error("motor offsets must be finite")
+        if not all(math.isfinite(v) and v > 0 for v in
+                   (INCREMENT_RATE_KGF_S, DECREMENT_RATE_KGF_S)):
+            parser.error("increment and decrement rates must be positive and finite")
+        requested = [b + (delta or 0.0) for b, delta in zip(TARGETS, offsets)]
+        for i, target in enumerate(requested):
+            if target < 0:
+                print(f"Motor {i}: requested {target:.3f} kgf; limiting to 0 kgf.", flush=True)
+        manual = ManualProbe(max(0.0, value) for value in requested)
+        print("Probe targets (kgf), motors 0–5:", *manual.peaks, flush=True)
     tilt_tol_deg = args.tilt_tol_deg if args.tip_axis else None
     known_tendon = None if args.known_tendon is None else args.known_tendon - 1
 
@@ -261,8 +335,9 @@ def main():
     force_limit, rate_limit = safety_limits(settings)
     force_limit = min(force_limit, args.max_tension_kg)
     step_limit = settings.get("max_tightening_steps", 3000)
-    if force_limit <= CORRECTION_KGF or type(step_limit) is not int or step_limit <= 0:
-        parser.error("Force limit must exceed 0.65 kgf and tightening limit must be positive.")
+    required_force = CORRECTION_KGF if manual is None else max(*TARGETS, *manual.peaks)
+    if force_limit <= required_force or type(step_limit) is not int or step_limit <= 0:
+        parser.error(f"Force limit must exceed {required_force:g} kgf and tightening limit must be positive.")
 
     pose = None
     source_stamp = None
@@ -307,7 +382,7 @@ def main():
                 )
                 try:
                     result, first, last = home(
-                        controller, poll_pose, writer.writerow, args.xy_tol_mm, deadline, known_tendon, tilt_tol_deg,
+                        controller, poll_pose, writer.writerow, args.xy_tol_mm, deadline, known_tendon, tilt_tol_deg, manual,
                     )
                 finally:
                     controller.stop()
@@ -329,7 +404,7 @@ def main():
     else:
         print("No complete mocap and load-cell measurements.")
         print("Homing requires arm_base and a valid arm_tip pose in one frame.")
-    return 0 if result == "homed" else 1
+    return 0 if result in ("homed", "probe complete") else 1
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import runpy
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -51,6 +52,69 @@ def feedback_rig(*, stalled_peak=False, starting_mm=12):
 
 
 class APRHTest(unittest.TestCase):
+    def test_unbounded_homing_publishes_baseline_and_stops_at_home(self):
+        rig, clock, records, commands = feedback_rig()
+        samples = []
+        with patch("homing.time.monotonic", side_effect=lambda: clock[0]):
+            APRH["home"](rig, library=[(0, 0.30)], publish=samples.append,
+                         **dict(SETTINGS, max_pulses=None, max_seconds=None))
+        self.assertEqual([sample["cycle"] for sample in samples], [0, 1, 2])
+        self.assertEqual(records[-1]["kind"], "result")
+        self.assertIsNone(records[0]["max_pulses"])
+        self.assertIsNone(records[0]["max_seconds"])
+        np.testing.assert_allclose(commands[-1], BASE)
+
+    def test_interrupt_during_unbounded_homing_restores_baseline(self):
+        rig, clock, _, commands = feedback_rig()
+        hold = rig.hold
+
+        def interrupt_after_loading(target, phase, **kwargs):
+            result = hold(target, phase, **kwargs)
+            if phase == "pulse":
+                raise KeyboardInterrupt
+            return result
+
+        rig.hold = interrupt_after_loading
+        with patch("homing.time.monotonic", side_effect=lambda: clock[0]):
+            with self.assertRaisesRegex(RuntimeError, "Interrupted by operator"):
+                APRH["home"](rig, library=[(0, 0.30)],
+                             **dict(SETTINGS, max_pulses=None, max_seconds=None))
+        np.testing.assert_allclose(commands[-1], BASE)
+
+    def test_training_samples_all_peaks_and_warm_start_uses_saved_prediction(self):
+        library = [(0, 0.30), (1, 0.30)]
+        policy = APRH["PulsePolicy"](library)
+        rig, clock, records, commands = feedback_rig(starting_mm=2)
+        with patch("homing.time.monotonic", side_effect=lambda: clock[0]):
+            APRH["home"](rig, library=library, policy=policy, train=True, **SETTINGS)
+        self.assertEqual(records[-1]["samples"], [2, 2])
+        np.testing.assert_allclose(commands[-1], BASE)
+
+        with TemporaryDirectory() as directory:
+            model = Path(directory) / "aprh_model.npz"
+            protocol = [0.35, 0.6, 5, 8, 1, 1]
+            policy.save(model, protocol)
+            warmed = APRH["PulsePolicy"](library)
+            warmed.load(model, protocol)
+            with self.assertRaisesRegex(ValueError, "different"):
+                warmed.load(model, [0.35, 0.6, 10, 8, 1, 1])
+
+        index, _, predicted = warmed.choose(np.array([2.4, 0, 0, 0]), np.ones(2, dtype=bool))
+        self.assertEqual(index, 0)
+        self.assertLess(predicted[0], 0)
+
+    def test_higher_peak_requires_two_completed_responses_at_lower_peak(self):
+        policy = APRH["PulsePolicy"]([(0, 0.30), (0, 0.45), (0, 0.60)])
+        before = np.array([3.0, 0, 0, 0])
+        after = np.array([2.5, 0, 0, 0])
+        high_only = np.array([False, True, True])
+        for _ in range(2):
+            self.assertIsNone(policy.choose(before, high_only))
+            index, features, _ = policy.choose(before, np.ones(3, dtype=bool))
+            self.assertEqual(index, 0)
+            policy.update(index, features, before, after)
+        self.assertEqual(policy.choose(before, high_only)[0], 1)
+
     def test_learns_and_updates_only_after_return(self):
         rig, clock, records, commands = feedback_rig()
         library = APRH["make_library"]([(0, 0.30, 0.50)], 3)

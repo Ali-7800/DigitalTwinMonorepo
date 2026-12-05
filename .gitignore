@@ -6,7 +6,11 @@ __pycache__/
 .archify
 .DS_Store
 _Spirob_Code_bk
-research/
+research/*
+!/research/smoothing-measured-data/
+/research/smoothing-measured-data/*
+!/research/smoothing-measured-data/reconstruct.py
+!/research/smoothing-measured-data/README.md
 manuscript/
 
 *.txt

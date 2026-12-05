@@ -25,7 +25,9 @@ OUTPUT_VIDEO_PATH = "video.mp4"
 # Specify the path to your data file and load it using SimulationData.from_file()
 
 data = SimulationData.from_file(DATA_PATH)
+data.rotate(-np.pi/2, np.array([1, 0, 0]))
 num_timesteps, num_elements = data.shape
+
 # %%
 # Visualize rod simulation data
 # -----------------------------
@@ -43,7 +45,9 @@ vis.create_window(window_name="Rod Visualization")
 render_option = vis.get_render_option()
 render_option.background_color = BACKGROUND_COLOR
 view_ctl = vis.get_view_control()
-view_ctl.set_constant_z_far(10000.0)
+# view_ctl.set_constant_z_far(10000.0)  # for more depth
+
+
 
 # Coordinate frame
 coor_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.001)
@@ -56,7 +60,7 @@ for rod_object in rod_objects:
 
 # Add contact points
 contact_points, update_contacts = rodvis.create_contact_pointcloud.from_simulation_data(
-    data, colors="labels"
+    data, colors="labels", cache_frames=5
 )
 for contact_point in contact_points:
     vis.add_geometry(contact_point)

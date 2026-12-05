@@ -628,7 +628,7 @@ def main(*, mode, data, extra_data, model, reference, config, blocks, seed, max_
     )
 
 
-def run_on_hardware(run, *, actions, mode, data, config, seed, goal=None, world_translation=False, world_orientation=False, force_cap=MAX_TENSION_KGF):
+def run_on_hardware(run, *, actions, mode, data, config, seed, goal=None, world_translation=False, world_orientation=False, force_cap=MAX_TENSION_KGF, preserve_sigint=False):
     import rclpy
     from control_core import open_controller, safety_limits
     try:
@@ -669,7 +669,13 @@ def run_on_hardware(run, *, actions, mode, data, config, seed, goal=None, world_
                 'lsof "$HOME/.spirob-experiment-hardware.lock". '
                 "Retry after that process exits."
             ) from None
-        rclpy.init()
+        if preserve_sigint:
+            from rclpy.signals import SignalHandlerOptions
+
+            # Keep ROS alive while KeyboardInterrupt unwinds the baseline return.
+            rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        else:
+            rclpy.init()
         stack.callback(rclpy.try_shutdown)
         node = rclpy.create_node("spirob_probe")
         stack.callback(node.destroy_node)
