@@ -10,10 +10,10 @@ from pydantic import BaseModel, Field, FiniteFloat
 import uvicorn
 import warp as wp
 
-if __package__:
-    from .spirob_3d import MAX_TENDON_FORCE_N, SpiRob
-else:
-    from spirob_3d import MAX_TENDON_FORCE_N, SpiRob
+from simulation import build_simulation
+from spirob.config import load_config
+from spirob.geometry import MAX_TENDON_FORCE_N
+from spirob.paths import CONFIGS
 
 
 class StepCommand(BaseModel):
@@ -22,11 +22,23 @@ class StepCommand(BaseModel):
     expected_tick: int = Field(strict=True, ge=0)
 
 
-def create_app(device="cpu", num_tendon=6, ramp_time=0.5):
+def create_app(device=None, num_tendon=None, ramp_time=None, *, config=CONFIGS):
+    cfg = load_config(config)
+    if cfg["solver"]["name"] != "newton":
+        raise ValueError("The lockstep force API requires the Newton solver")
+    if device is not None:
+        cfg["solver"]["device"] = device
+    if num_tendon is not None:
+        cfg["robot"]["num_tendon"] = num_tendon
+    if ramp_time is not None:
+        cfg["robot"]["ramp_time"] = ramp_time
+    device = cfg["solver"]["device"]
+
+
     @asynccontextmanager
     async def lifespan(app):
         with wp.ScopedDevice(device):
-            app.state.robot = SpiRob(num_tendon=num_tendon, ramp_time=ramp_time)
+            app.state.robot = build_simulation(cfg)
         app.state.tick = 0
         yield
 
@@ -59,6 +71,7 @@ def create_app(device="cpu", num_tendon=6, ramp_time=0.5):
 
     @app.post("/step")
     async def step(command: StepCommand):
+        num_tendon = len(app.state.robot.tendon_angles)
         if len(command.forces_n) != num_tendon or any(
             not 0.0 <= force <= MAX_TENDON_FORCE_N for force in command.forces_n
         ):
@@ -87,13 +100,14 @@ def create_app(device="cpu", num_tendon=6, ramp_time=0.5):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--device", default="cpu", help="cpu or cuda:0")
+    parser.add_argument("--config", default=CONFIGS, help="Newton simulation configuration")
+    parser.add_argument("--device", help="cpu or cuda:0")
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--num-tendon", type=int, default=6)
-    parser.add_argument("--ramp-time", type=float, default=0.5)
+    parser.add_argument("--num-tendon", type=int)
+    parser.add_argument("--ramp-time", type=float)
     args = parser.parse_args()
     uvicorn.run(
-        create_app(args.device, args.num_tendon, args.ramp_time),
+        create_app(args.device, args.num_tendon, args.ramp_time, config=args.config),
         host="127.0.0.1",
         port=args.port,
     )

@@ -235,3 +235,5 @@ estimated cable-pull plots. Pause holds the current pose. Release sets the targe
 to zero using the configured ramp. Reset clears the robot state and plot history.
 Use the usual Newton configuration options, for example
 `python run.py --interactive -C maxwell --port 8090`. Ctrl-C ends the live session.
+
+The [lockstep HTTP API](api/README.md) runs the configured Newton model for a remote MPC client.

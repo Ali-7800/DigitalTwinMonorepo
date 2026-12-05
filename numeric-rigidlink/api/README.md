@@ -1,12 +1,14 @@
 # SpiRob simulation API
 
-From the repository root, install the API dependencies in your Python environment
+From `numeric-rigidlink/`, install the API dependencies in your Python environment
 and start the headless force-driven model.
 
 ```sh
-python -m pip install 'newton[examples]' fastapi uvicorn
-python examples/interactive/spirob_api.py --device cpu
+python -m pip install -r requirements.txt fastapi uvicorn httpx
+python -m api.spirob_api --device cpu
 ```
+
+Use `--config configs/maxwell.json` to select a Newton configuration. The default uses the same measured geometry and physics as `run.py`.
 
 On a CUDA host, start with `--device cuda:0` and forward the loopback port from
 your MPC machine with `ssh -L 8000:127.0.0.1:8000 GPU_HOST`. Run one server
@@ -45,5 +47,5 @@ limits in the hardware interface.
 Run the CPU smoke test with `httpx` installed.
 
 ```sh
-python examples/interactive/smoke_test_spirob_api.py
+python -m api.smoke_test_spirob_api
 ```
