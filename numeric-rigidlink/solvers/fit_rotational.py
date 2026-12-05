@@ -797,7 +797,7 @@ def main(argv=None, *, base_parameters=None):
         from fitting.objective import SCALES, WEIGHTS
         config.update(cycle6_weights=None, registered_weights=WEIGHTS, registered_scales=SCALES.tolist())
     if args.force_pose_3d:
-        from fitting.objective import POSE_SCALES, POSE_CYCLE_WEIGHTS
+        from fitting.objective import POSE_SCALES
         config.update(objective="matched_force_3d_pose", registered_weights={c: [w/2, w/2] for c,w in preset["registered_fitness"].cycle_weights.items()}, registered_scales=POSE_SCALES.tolist())
     if args.force_pose_3d:
         config["cycle1_unloading_rotation_excluded_N"] = [5,20] if args.mask_c1_unloading_rotation else None
