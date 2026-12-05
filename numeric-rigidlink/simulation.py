@@ -210,7 +210,7 @@ def newton_args(cfg, output):
         cfg["robot"],
         **cfg["mechanics"],
         **elasticity,
-        substeps=cfg["solver"].get("substeps", 64),
+        substeps=cfg["solver"].get("substeps", 128 if cfg.get("actuation", {}).get("mode") == "routed" else 64),
     )
     options.update(damping_parameters(cfg))
     options["integration"] = cfg["solver"].get("integration", "xpbd_legacy")

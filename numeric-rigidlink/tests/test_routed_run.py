@@ -30,6 +30,13 @@ class RunTests(unittest.TestCase):
                 if law == "linear":
                     with (Path(output) / "linear.csv").open() as stream:
                         rows = list(csv.DictReader(stream))
+                    from spirob.geometry import read_link_geometry
+                    lengths, _, _ = read_link_geometry()
+                    proximal = 0.0
+                    for i, length in enumerate(lengths):
+                        self.assertAlmostEqual(float(rows[0][f"link_{i:02d}_z_m"]),
+                                               proximal - length / 2, places=6)
+                        proximal -= length
                     self.assertAlmostEqual(float(rows[-1]["time_s"]), 1.0)
                     self.assertTrue(all(math.isfinite(float(value)) for row in rows for value in row.values()))
                     self.assertGreater(max(float(row["tension_1_N"]) for row in rows), 0)

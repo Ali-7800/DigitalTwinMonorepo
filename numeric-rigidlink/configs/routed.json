@@ -3,7 +3,7 @@
   "solver": {
     "name": "newton",
     "device": "cpu",
-    "substeps": 64,
+    "substeps": 128,
     "velocity_annealing_rate_s_inv": 10.0,
     "joint_damping": 0.15,
     "integration": "xpbd_legacy"

@@ -241,7 +241,7 @@ The [lockstep HTTP API](api/README.md) runs the configured Newton model for a re
 
 Use the routed XPBD preset for the measured taper, zero gravity, and cable loads
 applied at the guides. Each spring uses its initial routed length as its rest
-length. The preset uses 64 substeps, 24 solver iterations and 0.2 angular joint
+length. The preset uses 128 substeps, 24 solver iterations and 0.2 angular joint
 relaxation. The existing force-controlled configurations retain their own settings.
 
 ```sh

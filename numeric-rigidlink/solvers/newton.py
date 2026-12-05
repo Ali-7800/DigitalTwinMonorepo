@@ -163,12 +163,13 @@ class SpiRob:
         # The floor grid is visual only; the robot has a fixed base.
         joints = []
         bodies = []
-        h = self.segment_length / 2.0
+        self.link_half_lengths = (self.segment_lengths if self.measured_link_layout
+                                  else np.full(links, self.segment_length)) / 2
         for i in range(links):
+            h = self.link_half_lengths[i]
             z = base_z - (i + 0.5) * self.segment_length
             if self.measured_link_layout:
-                h = self.segment_lengths[i] / 2
-                z = base_z - np.sum(self.segment_lengths[:i]) - 0.5 * h
+                z = base_z - np.sum(self.segment_lengths[:i]) - h
             r = float(self.radii[i])
             b = builder.add_link(
                 xform=wp.transform(p=wp.vec3(0.0, 0.0, z), q=wp.quat_identity()),
@@ -248,7 +249,7 @@ class SpiRob:
                         linear_axes=[],
                         angular_axes=axes,
                         parent_xform=wp.transform(
-                            p=wp.vec3(0.0, 0.0, -h), q=wp.quat_identity()
+                            p=wp.vec3(0.0, 0.0, -self.link_half_lengths[i - 1]), q=wp.quat_identity()
                         ),
                         child_xform=wp.transform(
                             p=wp.vec3(0.0, 0.0, h), q=wp.quat_identity()
