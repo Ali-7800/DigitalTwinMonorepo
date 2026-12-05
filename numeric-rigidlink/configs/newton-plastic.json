@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "solver": {
+    "name": "newton",
+    "device": "cpu",
+    "substeps": 64,
+    "velocity_annealing_rate_s_inv": 10.0,
+    "joint_damping": 0.15,
+    "integration": "implicit"
+  },
+  "elasticity": {
+    "youngs_modulus_pa": 1000000.0
+  },
+  "viscoelasticity": {
+    "model": "maxwell",
+    "branch_stiffness": [
+      100000.0
+    ],
+    "relaxation_time": [
+      1.4
+    ]
+  },
+  "plasticity": {
+    "model": "angular",
+    "yield_angle_deg": [
+      2.5,
+      2.5,
+      8.0
+    ],
+    "plastic_rate_s_inv": 6.0
+  }
+}

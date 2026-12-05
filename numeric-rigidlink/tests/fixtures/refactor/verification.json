@@ -1,0 +1,562 @@
+{
+  "fitted_configurations": [
+    {
+      "path": "output/hysteresis/fit_case12/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-all30-20261201T094610Z/joint-routing-all/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-axial-compliance-20261202T123859Z/axial/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-axial-compliance-20261202T123859Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-bend-curve-20261202T112910Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-bend-curve-20261202T112910Z/curve/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-branches-20261130T031624Z/fractional/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-branches-20261130T031624Z/two-maxwell/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-branches-long-20261130T033809Z/fractional/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-branches-long-20261130T033809Z/two-maxwell/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-breakaway-profile-20261203T022412Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-contact100-20261202T035023Z/contact/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-cycle6-eg-20261130T072643Z/fit/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-cyclic-yield-20261202T150658Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-cyclic-yield-20261202T150658Z/evolving/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-directional-bend-20261202T102832Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-directional-bend-20261202T102832Z/directional/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-directional-memory-20261202T104918Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-directional-memory-20261202T104918Z/memory/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-elliptical-yield-20261202T110917Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-elliptical-yield-20261202T110917Z/ellipse/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-final500-20261203T235329Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-flow-gradient-20261202T192401Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-flow-gradient-20261202T192401Z/gradient/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold-closure-20261202T140404Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold-closure-20261202T140404Z/nonlinear/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold-gain-profile-20261202T142526Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold-gain-profile-20261202T142526Z/spatial/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold-relaxation-20261202T132206Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold-relaxation-20261202T132206Z/relaxing/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold-time-20261202T134305Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold-time-20261202T134305Z/independent/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-fold25-20261202T055621Z/fold/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-geometry4-20261201T035548Z/two-maxwell-eg-mass-geometry/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-guide-curve-20261202T130142Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-guide-curve-20261202T130142Z/curved/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-guide-routing-20261202T080611Z/guides/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-guide-routing-20261202T080611Z/ideal/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-guide-span-20261202T173033Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-guide-span-20261202T173033Z/span/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-independent-eg-20261130T063752Z/fit/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-joint-breakaway-20261202T204009Z/breakaway/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-joint-breakaway-20261202T204009Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-joint-yield-20261201T112023Z/per-joint/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-joint-yield-20261201T112023Z/shared/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-joint19-20261201T090619Z/joint-bending/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-masked100-20261201T221620Z/per-joint/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-mass-scale-20261130T215707Z/two-maxwell-eg-mass/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-memory-gradient-20261202T074653Z/gradient/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-memory-gradient-20261202T074653Z/shared/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-mid-yield-20261202T094708Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-mid-yield-20261202T094708Z/mid/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-parallel-memory-20261202T184445Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-parallel-memory-20261202T184445Z/parallel/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-perjoint-next100-20261201T200908Z/per-joint/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-perjoint100-20261201T113557Z/per-joint/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-plastic-softening-20261202T180739Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-plastic-softening-20261202T180739Z/cumulative/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-pose3d-20261201T104658Z/joint-routing-all/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-preload-bend-20261202T200317Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-preload-bend-20261202T200317Z/preload/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-radial-flow-20261202T153949Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-radial-flow-20261202T153949Z/nonlinear/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-radial-hardening-20261202T084549Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-radial-hardening-20261202T084549Z/hardening/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-radial-yield-20261202T082540Z/component/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-radial-yield-20261202T082540Z/radial/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-radius-yield-20261202T092644Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-radius-yield-20261202T092644Z/spatial/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-rate-profile-20261202T071214Z/fold/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-reference-recovery-20261202T114926Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-reference-recovery-20261202T114926Z/recovery/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-relaxation-20261202T072742Z/compact/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-relaxation-20261202T072742Z/slow/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-relaxation-gradient-20261202T100757Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-relaxation-gradient-20261202T100757Z/gradient/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-balance-20261203T054615Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-balance-gen100-20261203T190011Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-balance-recovery-20261203T194057Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-baseflow-20261203T050319Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-breakhistory-20261203T202234Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-cross10-20261203T070549Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-cyclebalance-20261203T181917Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-foldtime10-20261203T090610Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-local10-20261203T062542Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-midguide-20261203T114205Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-pose-20261203T030516Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-profile10-20261203T074532Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-rigid100-20261203T130832Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-shake-local100-20261203T234304Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-shake-next100-20261203T222551Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-shakedown-20261203T214524Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-span10-20261203T094604Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-span100-20261203T102533Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-spanshear-20261203T122144Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-spread-next100-20261203T170134Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-spread100-20261203T154517Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-spread20-20261203T150458Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-strengthen-20261203T210421Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-time10-20261203T082604Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release-yieldspread-20261203T142441Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-release100-20261203T034547Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-route-material-20261202T065231Z/fold/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-routing-hardening-20261130T090346Z/two-maxwell-eg/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-routing-hardening-20261130T090346Z/two-maxwell-eg-hardening/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-second-time-20261202T165356Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-second-time-20261202T165356Z/free/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-sliding-local100-20261203T003112Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-sliding-next100-20261202T231104Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-sliding-threshold-20261202T211659Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-sliding-threshold-20261202T211659Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-sliding100-20261202T215437Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-softening100-20261202T003158Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-softening100-20261202T003158Z/softening/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-targetfold-20261202T062643Z/fold/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-tendon-gains50-20261204T032138Z/sliding/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-transient-yield-20261202T144600Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-transient-yield-20261202T144600Z/coupled/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-transverse-shear-20261202T121604Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-transverse-shear-20261202T121604Z/shear/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-twomax-scenarios-20261130T050706Z/two-maxwell/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-twomax-scenarios-20261130T050706Z/two-maxwell-flow/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-twomax-scenarios-20261130T050706Z/two-maxwell-friction/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-yield-growth-20261202T090633Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-yield-growth-20261202T090633Z/growth/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-yield-spread-20261202T161733Z/control/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-yield-spread-20261202T161733Z/spread/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-yield20-fix-20261201T113111Z/per-joint/fit.json",
+      "max_absolute_error": 0.0
+    },
+    {
+      "path": "output/hysteresis/spirob12-yield20-fix-20261201T113111Z/shared/fit.json",
+      "max_absolute_error": 0.0
+    }
+  ],
+  "full_replay_frames": 9541,
+  "full_replay_max_absolute_error": 0.0,
+  "preserved_output_files": 8519,
+  "newest_fit_full_replay_frames": 9541,
+  "newest_fit_max_absolute_error": 0.0,
+  "newton_models": [
+    "linear",
+    "maxwell",
+    "fractional"
+  ],
+  "newton_frames_per_model": 19,
+  "newton_max_absolute_error": 0.0,
+  "tests_passed": 17,
+  "all_original_output_mtimes_unchanged": true,
+  "static_check": "Ruff F checks pass",
+  "video": {
+    "codec": "H.264",
+    "width": 1800,
+    "height": 1000,
+    "fps": 15,
+    "frames": 399,
+    "duration_s": 26.6,
+    "simulation_duration_s": 159.0,
+    "playback_speed": 6.0,
+    "full_decode_passed": true
+  },
+  "state_exports": {
+    "frames": 9541,
+    "joints": 19,
+    "branches": 2,
+    "all_finite": true,
+    "csv_schemas_valid": true
+  },
+  "cuda": {
+    "comparisons": 6,
+    "frames_per_comparison": 13,
+    "position_tolerance_m": 0.0001,
+    "orientation_tolerance_deg": 0.1,
+    "max_position_error_m": 8.41559813125059e-06,
+    "max_orientation_error_deg": 0.015928765672744174,
+    "repeat_variability_measured": true
+  }
+}

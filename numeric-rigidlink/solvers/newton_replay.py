@@ -1,0 +1,157 @@
+"""Run the rigid-link models without a viewer and save their response."""
+
+import inspect
+import json
+import math
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+
+import numpy as np
+
+from spirob.data import parse_actuation, parse_experiment
+
+
+from simulation import build_newton_robot
+
+
+def run_dynamic(args, *, record_state=None):
+    model = args.constitutive
+    if args.num_tendon < 1 or not math.isfinite(args.ramp_time) or args.ramp_time < 0:
+        raise ValueError(
+            "num-tendon must be positive and ramp-time finite and nonnegative"
+        )
+    if args.duration is not None and (
+        not math.isfinite(args.duration) or args.duration <= 0
+    ):
+        raise ValueError("duration must be finite and positive")
+    if args.input:
+        try:
+            content = args.input.read_bytes()
+            header = content.splitlines()[0].decode("utf-8-sig") if content else ""
+            data = (
+                parse_experiment(content, args.num_tendon)
+                if "cycle_elapsed_s" in header
+                else parse_actuation(content, args.num_tendon, 50)
+            )
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            raise ValueError(str(exc))
+        duration = args.duration if args.duration is not None else data[-1, 0]
+    else:
+        duration = args.duration if args.duration is not None else 2.0
+        target = np.zeros(args.num_tendon)
+        target[0] = 1.0
+        data = np.array(
+            [[0, *np.zeros(args.num_tendon)], [max(args.ramp_time, 1e-9), *target]]
+        )
+
+    def values_at(t):
+        return np.array(
+            [np.interp(t, data[:, 0], data[:, i]) for i in range(1, data.shape[1])]
+        )
+
+    robot, options, material = build_newton_robot(args)
+    from solvers.newton import SpiRob
+
+    rows, shapes = [], []
+
+    def record():
+        poses = robot.state_0.body_q.numpy()[robot.body_indices].copy()
+        q, w = poses[-1, 3:6], poses[-1, 6]
+        local = np.array([0.0, 0.0, -robot.segment_length / 2])
+        tip = poses[-1, :3] + local + 2 * np.cross(q, np.cross(q, local) + w * local)
+        rows.append(
+            [
+                robot.sim_time,
+                *tip,
+                *robot.applied_tensions,
+                *values_at(robot.sim_time),
+                *poses.ravel(),
+            ]
+        )
+        shapes.append(np.vstack(([0.0, 0.0, 0.0], poses[:, :3], tip)))
+        if record_state is not None:
+            record_state(robot.sim_time, robot, values_at(robot.sim_time))
+
+    record()
+    for _ in range(math.ceil(duration / robot.frame_dt)):
+        robot.applied_tensions = values_at(robot.sim_time + robot.frame_dt)
+        robot.advance_frame()
+        record()
+    args.output.mkdir(parents=True, exist_ok=True)
+    prefix = args.output / model
+    parameters = inspect.signature(SpiRob).bind(**options)
+    parameters.apply_defaults()
+    geometry_and_solver = dict(parameters.arguments)
+    for dependency in ("scene_objects", "joint_loads", "apply_body_loads"):
+        geometry_and_solver.pop(dependency, None)
+    if geometry_and_solver["twist_stiffness"] is None:
+        geometry_and_solver["twist_stiffness"] = robot.twist_stiffness.tolist()
+    configuration = {
+        "constitutive": args.constitutive,
+        "plasticity": getattr(args, "plasticity_settings", {"model": "none"}),
+        "control": "force",
+        "device": args.device,
+        "model_parameters": geometry_and_solver,
+        "material_parameters": material,
+        "elasticity": {
+            "youngs_modulus_pa": robot.youngs_modulus.tolist(),
+            "poisson_ratio": robot.poisson_ratio,
+            "second_moment_m4": robot.second_moment.tolist(),
+            "joint_bending_stiffness_nm_rad": robot.stiffness.tolist(),
+            "joint_twist_stiffness_nm_rad": np.asarray(robot.twist_stiffness).tolist(),
+        },
+        "solver": {
+            **robot.solver_settings(),
+            "frame_dt_s": robot.frame_dt,
+            "substep_dt_s": robot.dt,
+            "gravity_m_s2": [0.0, 0.0, -9.81],
+            "velocity_annealing_rate_s_inv": robot.velocity_annealing_rate_s_inv,
+            "joint_damping": robot.joint_damping,
+            "hard_joint_limit_multiplier": 2.0,
+            "soft_limit_start_fraction": 0.65,
+            "soft_limit_target_fraction": 0.2,
+            "tendon_moment_arm_radius_fraction": 0.8,
+        },
+        "requested_duration_s": duration,
+        "actual_duration_s": robot.sim_time,
+        "actuation": {
+            "units": "N",
+            "source": str(args.input) if args.input else "default",
+            "time_and_tendon_values": data.tolist(),
+        },
+    }
+    with prefix.with_suffix(".json").open("w") as f:
+        json.dump(configuration, f, indent=2, allow_nan=False)
+        f.write("\n")
+    from spirob.data import simulation_schema
+
+    simulation_schema(args.num_tendon, robot.n).write(prefix.with_suffix(".csv"), rows)
+    result = np.asarray(rows)
+    fig, axes = plt.subplots(2, 1, figsize=(8, 7), sharex=True)
+    axes[0].plot(result[:, 0], result[:, 1:4])
+    axes[0].legend(["x", "y", "z"])
+    axes[0].set_ylabel("Tip position (m)")
+    axes[1].plot(result[:, 0], result[:, 4 : 4 + args.num_tendon])
+    axes[1].set_ylabel("Tendon tension (N)")
+    axes[1].set_xlabel("Time (s)")
+    fig.tight_layout()
+    fig.savefig(prefix.with_name(prefix.name + "_response.png"), dpi=150)
+    plt.close(fig)
+    fig = plt.figure(figsize=(6, 6))
+    ax = fig.add_subplot(projection="3d")
+    for i in np.unique(np.linspace(0, len(shapes) - 1, min(5, len(shapes)), dtype=int)):
+        shape = shapes[i]
+        ax.plot(*shape.T, label=f"{result[i, 0]:.2f} s")
+    ax.set(xlabel="x (m)", ylabel="y (m)", zlabel="z (m)")
+    ax.set_box_aspect((1, 1, 1))
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(prefix.with_name(prefix.name + "_shapes.png"), dpi=150)
+    plt.close(fig)
+    print(f"Saved {prefix}.csv and plots in {args.output}")
+
+    return robot, np.asarray(rows)

@@ -1,8 +1,10 @@
 """Plot a previously saved viscoelastic fit."""
-import argparse
+
+from spirob import cli_support as argparse
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -17,7 +19,9 @@ def main() -> None:
     fig, axis = plt.subplots()
     axis.plot(data[:, 0], 1000 * data[:, 1], label="Measured")
     axis.plot(data[:, 0], 1000 * data[:, 2], label="Simulated")
-    axis.set(xlabel="Cycle time (s)", ylabel="Tip displacement from first observation (mm)")
+    axis.set(
+        xlabel="Cycle time (s)", ylabel="Tip displacement from first observation (mm)"
+    )
     axis.legend()
     fig.tight_layout()
     path = args.fit.with_suffix(".png")

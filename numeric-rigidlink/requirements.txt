@@ -1,3 +1,5 @@
 newton
 matplotlib
 cma
+numpy
+click>=8.1

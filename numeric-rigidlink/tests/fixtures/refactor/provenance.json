@@ -1,0 +1,25 @@
+{
+  "capture_date": "2026-12-04",
+  "original_source_sha256": {
+    "spirob_quasistatic.py": "90cbfff18693ba3b044ae74ae2485de920f8260551c0442bc901c382fcb19077",
+    "plot_viscoelastic_fit.py": "dbc86773ad76031eb11fb91330e4d9a4b6915e4109ced81226308fc6a6cc2543",
+    "registered_fitness.py": "79b6a671f1e0288b21dbdb440822e00eae72c2e912656d5e042c43b61b7354a7",
+    "run_viscoelastic_plastic.py": "7ef7fdc53b88b92caecc69a0a4c95618e7b8cba05bcfb7efe1c268e3fa0bbe73",
+    "bk_spirob_3d_displacement.py": "7152aa69a0f5dc9d1a746bf6962701c7ca8c559349be813cc16a462adda3523a",
+    "plot_hysteresis.py": "883798e7cfdd128c8f8d2f00d5f91b73bf507a7edce23f2bfc7fecf86025cd29",
+    "animate_case12.py": "d4c7e17563cb50db8d0e4bd19fb2427f9fa362c908bf52e79c9ce185d6eb8431",
+    "link_contact.py": "e278da24088e6fbe7ad9c765e3eb347f9d8996edb853332f7ba5602c2a94dc96",
+    "run.py": "f91df353ed47183275828ede98a46d3d1b1b35056afc6d487b9cb048f44eaee8",
+    "fit_viscoelastic_plastic.py": "f459501a24f359aa6ffc587767c9d8288ffa8a27f170574bc2c0bcf38b7b9335",
+    "spirob_geometry.py": "a38777a1892f6b4d95b6a8f1a19050423651f07a3cc235018de8bee672e85dba",
+    "viscoelastic_plastic.py": "c1146af900bfb16eed39ebb82cfcf6295f6da0761beda767aead1537d1b63c64",
+    "fit_parallel.py": "8f133e29e9c08267fc2f3334a83471a70840aab13d4a8fe071bc4cdfdd889628",
+    "fit_maxwell.py": "879929a5462a7b7ceb49fd0420c57ba70c289eb94989031a29b0c54df40ed915",
+    "constitutive_models.py": "d3aabb2bcf3158d1253ac71e3297888b3ee0355ec996b349e711d179a7e1cf21",
+    "plot_hysteresis_interactive.py": "3bb7bbbb804f9eb01fdbabbf8b35fa47dea04809fcd5f474019afcb419803654",
+    "actuation_csv.py": "19c9684f07f116e89fd5ad4ff334170d42caf1627cdba00d2593d6183d366941",
+    "spirob_3d.py": "51a15786e7cc13ccc5d03934065ff2cd6367cc5afc7c358b0f5cab2aa0c253ea",
+    "fit_fractional.py": "d22b6ded345fb57c7b17cad552636c799b0dad7b2ceceece97b06734d15a906e"
+  },
+  "reference_newest_feature_source": "output/hysteresis/spirob12-tendon-gains50-20261204T032138Z/implementation/spirob_quasistatic.py"
+}

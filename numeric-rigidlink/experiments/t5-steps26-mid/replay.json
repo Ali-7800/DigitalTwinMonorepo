@@ -1,0 +1,42 @@
+{
+  "robot": {
+    "density": 172.5,
+    "geometry_file": "../../assets/taper_arm_geometry_joint.csv"
+  },
+  "elasticity": {
+    "youngs_modulus_pa": 1016014.4403008434,
+    "poisson_ratio": 0.5
+  },
+  "viscoelasticity": {
+    "branch_ratio": 1.3768699523395715,
+    "relaxation_time_s": 2.559877049958914,
+    "model": "maxwell"
+  },
+  "plasticity": {
+    "yield_angle_deg": [
+      6.189062612215672,
+      6.189062612215672,
+      8.0
+    ],
+    "plastic_rate_s_inv": 15.4155958379987,
+    "model": "rotational"
+  },
+  "mechanics": {
+    "joint_limit_deg": 24.0,
+    "joint_limit_gain": 8.0,
+    "gravity_m_s2": 9.81,
+    "moment_arm_fraction": 0.8
+  },
+  "schema_version": 1,
+  "solver": {
+    "name": "overdamped",
+    "substeps": 4,
+    "device": "cpu",
+    "damping_time_s": 0.08,
+    "output_hz": 60
+  },
+  "run": {
+    "input": "../../../output_postprocessed/tendon_5/exp1_20261121_210440_975367_nonlinear_steps26_mid/6212e855c3854ebaad9273385cdcde92"
+  },
+  "fit": {}
+}

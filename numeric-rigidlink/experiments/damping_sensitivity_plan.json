@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-04",
+  "question": "How do fixed extra damping terms affect numerical behavior, force-tip hysteresis, and material parameters inferred under an equal fitting budget?",
+  "baseline_fit": "output/hysteresis/spirob12-tendon-gains50-20261204T032138Z/sliding/fit.json",
+  "overdamped": {
+    "damping_time_s": [0.08, 0.04, 0.008, 0.0],
+    "frozen_substeps": [4, 8],
+    "fit_substeps": 4,
+    "train_cycles": [1],
+    "validation_cycles": [2, 3, 4, 5, 6],
+    "fit_parameters": ["stiffness", "branch_ratio", "relaxation_time_s", "yield_angle_deg", "plastic_rate_s_inv"],
+    "bounds": [[250000.0, 6000000.0], [0.03, 12.0], [0.1, 50.0], [0.4, 20.0], [0.04, 16.0]],
+    "objective": "Equal position/orientation mean squared errors on cycle 1 after one fixed baseline registration; scales 20 mm and 40 degrees. This sensitivity objective differs from the historical cycles-1-and-6 fit objective.",
+    "validation": "Replay all six cycles without resetting history; never use validation error to choose candidates. Re-evaluate each selected candidate at 8 substeps."
+  },
+  "newton": {
+    "conditions": [[10.0, 0.15], [5.0, 0.075], [1.0, 0.015], [0.0, 0.0], [0.0, 0.15], [10.0, 0.0]],
+    "condition_names": ["baseline", "half", "tenth", "zero", "no_annealing", "no_joint_damping"],
+    "frozen_laws": ["linear", "maxwell"],
+    "frozen_substeps": [64, 128],
+    "fit_substeps": 64,
+    "target_parameters": [1000000.0, 100000.0, 0.1],
+    "force_knots_s_N": [[0.0, 0.0], [0.15, 3.0], [0.3, 0.0], [0.45, 3.0], [0.6, 0.0], [1.0, 0.0]],
+    "train_end_s": 0.3,
+    "validation_end_s": 1.0,
+    "bounds": [[250000.0, 4000000.0], [10000.0, 1000000.0], [0.025, 0.4]],
+    "objective": "3D tip RMSE against a synthetic target generated once with baseline damping at 64 substeps, normalized by 20 mm. Fit only the first cycle; validate the second cycle and unloaded recovery.",
+    "scope": "A synthetic compensation/identifiability experiment, not an experimental Newton material calibration."
+  },
+  "optimizer": {"method": "CMA-ES", "generations": 8, "population": 6, "seeds": [42, 73], "sigma_in_normalized_log_space": 0.12, "include_initial_candidate": true},
+  "workers": 6,
+  "output_hz": 60,
+  "stability": {"record": ["nonfinite_states", "quaternion_norm_error", "peak_tip_speed_m_s", "peak_joint_rotation_deg", "high_frequency_tip_residual_mm", "recovery_oscillation_mm", "timestep_pose_disagreement"], "abort_only_on_nonfinite_or_catastrophic": true, "timestep_reference": "Larger substep count within the same damping condition; do not label timestep-dependent trajectories stable merely because they are finite."},
+  "hysteresis": "Closed force versus run-relative tip-displacement loop area in N mm, by cycle. Descriptive geometry, not dissipated work, because tendon travel is unavailable.",
+  "controls": "Preserve baseline material, tendon routing, gravity, contact, stops, force cleaning, output sampling, and registration. Change only specified damping controls before refitting.",
+  "limits": "Two seeds and a fixed local search budget do not establish convergence, confidence intervals, uniqueness, or material identifiability. Zero extra damping retains material dissipation and algorithmic damping; zero overdamped damping does not restore inertia.",
+  "monitor": {"hard_timeout_s": 3600, "interval_s": 30, "files": ["progress.json", "evaluations.csv", "frozen_metrics.csv", "refit_results.csv"], "policy": "Record failed parameter evaluations and continue the prospective matrix; do not silently rerun a crashed process."},
+  "outputs": ["protocol.json", "baseline_manifest.json", "source_manifest.json", "frozen_metrics.csv", "evaluations.csv", "refit_results.csv", "timestep_comparison.csv", "traces/", "fits/", "report.md", "figures/"]
+}

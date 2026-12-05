@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "solver": {
+    "name": "newton",
+    "device": "cpu",
+    "substeps": 64,
+    "velocity_annealing_rate_s_inv": 10.0,
+    "joint_damping": 0.15,
+    "integration": "implicit"
+  },
+  "elasticity": {
+    "youngs_modulus_pa": 1000000.0
+  },
+  "viscoelasticity": {
+    "model": "fractional",
+    "coefficient": 100000.0,
+    "alpha": 0.3,
+    "history_seconds": 2.0
+  },
+  "plasticity": {
+    "model": "none"
+  }
+}

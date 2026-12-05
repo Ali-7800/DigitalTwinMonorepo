@@ -1,0 +1,232 @@
+\documentclass[11pt]{article}
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathmorphing,arrows.meta}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,tabularx,xcolor,hyperref}
+\hypersetup{colorlinks=true,urlcolor=teal}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\newcommand{\pos}[1]{[#1]_+}
+\newcommand{\stage}[1]{\section*{#1}}
+\begin{document}
+{\small CASE 12 \quad / \quad MODEL NOTE \quad / \quad 3 DECEMBER 2026}
+\section*{\LARGE From a tapered elastic arm to cyclic tip hysteresis}
+\textbf{Reference implementation.} This note describes generation 33 of the 50-generation 90/10 fit initialized from generation 100. It is the established model immediately before the separate plastic-reference recovery trial. Its parameters describe the effective response of this printed arm and its tendon routing under the measured protocol. A tip trajectory alone cannot uniquely identify local TPU properties.
+
+\input{material-effects-guide.tex}
+\stage{1. Linear elasticity and rigid-link kinematics}
+The arm is a serial chain of 20 rigid annular links and 19 compliant rotational joints. Link $i$ has measured length $L_i$, outer radius $r_i$ and bore radius $b_i$. Joint $j$ lies between links $i=j$ and $i=j+1$. Its local $x,y$ axes bend and its $z$ axis twists. Rigid translations between joint centers impose the link lengths.
+\[
+ A_i=\pi(r_i^2-b_i^2),\quad I_i=\tfrac{\pi}{4}(r_i^4-b_i^4),\quad
+ J_i=2I_i,\quad H_j=L_j/I_j+L_{j+1}/I_{j+1}.
+\]
+Two adjacent half-links in series give bending stiffness $2E/H_j$ and torsional stiffness $4G/H_j$. Thus taper already changes stiffness before any fitting correction. The actual diagonal stiffness and the first, purely elastic law are
+\[
+ k_{bj}=c_j\,2E/H_j,\quad K_j=\mathrm{diag}(k_{bj}\sqrt a,k_{bj}/\sqrt a,4G/H_j),
+ \qquad M_{\rm el}=K_j e_j .
+\]
+$E,G$ are independent effective moduli (Pa), $c_j$ a joint bending multiplier, $a$ the local $x/y$ stiffness ratio. $M$ is a moment (N\,m), $e$ an angular deformation (rad). Independent $G$ permits twist calibration without forcing an isotropic $E$--Poisson relation. The $c_j$ absorb joint and cross-section uncertainty; the tip data provide limited spatial discrimination.
+
+The unit quaternion $q_j$ is the child orientation relative to its parent. With a straight natural joint, $e_j=\log q_j$, where $\log$ returns the axis times the physical rotation angle. Forward kinematics composes the joint rotations and advances by each rotated link length to obtain tip position $x$ and orientation $R$. Link mass is $m_i=s_m\rho A_iL_i$; gravity acts at its center. Summing downstream gravitational moments supplies the gravity load at each joint.
+\newpage
+\stage{2. Tendon routing turns six tensions into joint moments}
+The inputs are the six measured tensions $T_k(t)$ in N. The angular order of zero-based channels around each link is $(0,1,3,5,4,2)$, with equal $60^\circ$ spacing. The dominant T5 tension provides the plotting axis; all six tensions enter the mechanics. At normalized link-center station $u\in[0,1]$, the guide lies at radius $r_i f(u)$, with
+\[
+ f(u)=(1-u)f_b+uf_t+2u(1-u)[f_c-(f_b+f_t)/2].
+\]
+$f_b,f_t$ are base and tip radius fractions. $f_c$ is a quadratic control value: the actual fraction at $u=1/2$ is halfway between $f_c$ and the linear midpoint. Each crossing span connects a parent guide and child guide. Their axial coordinates relative to the joint are $+\ell L_j/2$ and $-\ell L_{j+1}/2$ respectively. The free-span fraction $\ell=1$ places guides at link centers.
+
+In the child frame let $p_k$ be the transformed parent guide, $c_k$ the child guide, and $d_k=(p_k-c_k)/\|p_k-c_k\|$. Then
+\[
+ M_T=\sum_{k=1}^6 c_k\times T_k d_k,\qquad C=\pos{\sum_k T_k d_{k,z}} .
+\]
+$C$ is the compressive tendon load used later for breakaway, and $[v]_+=\max(v,0)$. Guide geometry matters because the moment arm and pull direction change with pose. Redistributing curvature can change tip travel at the same total tip rotation.
+
+\stage{3. Two Maxwell branches give recoverable memory}
+A spring alone retraces the same moment--angle path. Add two relaxing branches in parallel with the equilibrium spring. For each joint and local axis, $z_h$ is branch $h$'s angular memory, $\beta_h$ its stiffness relative to the equilibrium stiffness, and $\tau_h$ its relaxation time. In a locally fixed frame,
+\[
+ \dot z_h=\dot e-z_h/\tau_{hj},\qquad
+ M_{\rm mat}=K_j(e+\textstyle\sum_{h=1}^2\beta_{hj}z_h).
+\]
+During a hold $z_h$ decays; after reversal it depends on the loading path. For normalized joint station $s$, bending uses $\beta_{hj}=\beta_h d_\beta^s$, $\tau_{hj}=\tau_h d_\tau^s$. Twist uses the unscaled branch parameters. This is how taper-related variation can enter memory independently of $I_i$. With step $\Delta t$, $a_h=\exp(-\Delta t/\tau_{hj})$, $g_h=(1-a_h)/(\Delta t/\tau_{hj})$, the stored update is $z_h^{+}=a_h z_h+g_h(e^{+}-e)$. The implemented branches follow recoverable joint rotation.
+\newpage
+\stage{Inside one bending joint}
+\textbf{Recoverable moment.} Each row below experiences the same local recoverable angle $e$. The equilibrium spring and two Maxwell arms contribute moments in parallel. Within each Maxwell arm a spring and a dashpot act in series. The drawing shows one bending axis at one joint.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,thick,>=Latex,
+ spring/.style={decorate,decoration={zigzag,segment length=4pt,amplitude=3pt}}]
+\draw (0,-.3)--(0,3.45) (8,-.3)--(8,3.45);
+\draw (0,3)--(2,3) (5,3)--(8,3);
+\draw[spring,teal] (2,3)--(5,3);
+\node[above] at (3.5,3.12) {equilibrium stiffness $(1-D)K$};
+\foreach \y/\h in {1.55/1,0/2}{
+\draw (0,\y)--(1,\y) (3,\y)--(4.6,\y);
+\draw[spring,teal] (1,\y)--(3,\y);
+\draw[teal] (5.55,\y+.22)--(4.6,\y+.22)--(4.6,\y-.22)--(5.55,\y-.22)
+ (5.18,\y+.17)--(5.18,\y-.17);
+\draw (5.18,\y)--(8,\y);
+\node[above] at (2,\y+.13) {$K_{\h}$};
+\node[above] at (5.2,\y+.27) {$\eta_{\h}=K_{\h}\tau_{\h}$};
+}
+\node[below,align=center] at (0,-.35){plastic reference\\$q^p$};
+\node[below,align=center] at (8,-.35){current rotation\\$q$};
+\end{tikzpicture}
+\end{center}
+Here $K_h=\beta_{hj}K$ and $\eta_h$ is the equivalent rotational viscosity. Holding $e$ fixed lets a Maxwell arm's spring unload through its dashpot. Each branch moment decays on its own time scale; the equilibrium spring continues carrying moment. Peak-strain softening changes only that spring.
+
+\textbf{Plastic flow.} The two thresholds share one bending strain vector and one plastic reference. The sketch shows an intermediate drive magnitude where only the weaker contribution flows.
+
+\begin{center}
+\begin{tikzpicture}[>=Latex,thick]
+\draw[->,gray] (-2,0)--(2.2,0) node[right] {$e_x$};
+\draw[->,gray] (0,-1.75)--(0,1.85) node[above] {$e_y$};
+\draw[teal,dashed] (0,0) circle (.95);
+\draw[teal] (0,0) circle (1.50);
+\draw[->,very thick] (0,0)--(1.04,.67) node[above right] {$v$};
+\draw[teal,dashed] (3,1)--(3.8,1) node[right,black] {$Y_-=Y_j(1-\delta)$};
+\draw[teal] (3,.35)--(3.8,.35) node[right,black] {$Y_+=Y_j(1+\delta)$};
+\node[anchor=west,align=left] at (3,-.8){Inside both: no bend flow.\\Between: weak contribution only.\\Outside both: both contribute.};
+\end{tikzpicture}
+\end{center}
+Flow advances $q^p$ along the bending drive. That changes the angle the material tries to recover, so a joint can retain bend after unloading. Unlike the Maxwell memories, this reference persists through a hold in the established model.
+\newpage
+\stage{4. Plastic flow moves the natural joint orientation}
+A relaxing spring eventually loses its transient moment. A plastic reference $q^p_j$ allows persistent set and a different starting pose on the next cycle. Now $e=\log[(q^p_j)^{-1}q_j]$. Let $v=(e_x,e_y)$ at the previous step, $r=\|v\|$, and $\bar r_j=(r_j+r_{j+1})/2$. The shared base yield angle $Y_b$ scales along the arm:
+\[
+ w_j=\frac{\log(\bar r_j/\bar r_1)}{\log(\bar r_{19}/\bar r_1)},\quad
+ Y_j=Y_b d_Y^{w_j},\quad Y_\pm=Y_j(1\pm\delta).
+\]
+The two thresholds represent equal weak and strong contributions sharing one reference. Circular yield in the bending plane allows the direction of flow to follow the actual bending vector. For $u_\pm=\pos{r-Y_\pm}$,
+\[
+ \lambda_j=\lambda_b d_\lambda^s,\quad n_j=(1-s)n_b+s n_t,\qquad
+ A_\pm=\min\{u_\pm,\ (1-e^{-\lambda_j\Delta t})Y_\pm(u_\pm/Y_\pm)^{n_j}\},
+\]
+\[
+ \Delta p_{xy}=\frac{v}{\max(r,10^{-15})}\frac{A_-+A_+}{2},\qquad
+ q^p_j\leftarrow q^p_j\,\exp(\Delta p).
+\]
+The cap prevents a step from flowing past the threshold. Twist uses its own fixed threshold $Y_z$, componentwise signed excess, base rate and base exponent. The established fit retains $q^p_j$ between steps. A separate candidate allows the reference to recover gradually.
+    
+\textbf{Strain softening.} The surface-strain proxy is $h_j=\|(\log q_j)_{xy}\|(r_j+r_{j+1})/(L_j+L_{j+1})$. The material retains $H_j^\ast=\max_{\rm history}(h_j/\epsilon_s)$ and reduces the equilibrium bending spring by the fraction $D_j=D_{\max}(1-e^{-H_j^\ast})$. The recovering angle thus contributes $(1-D_j)K_{xy}e_{xy}$, while the Maxwell moment remains. This term permits stiffness loss following a new peak bend. The fitted $D_{\max}$ in this particular snapshot is only 0.00108.
+
+\stage{5. Fold resistance and breakaway govern reversal}
+Let $\phi$ be the angle between adjacent link axes; $\phi_{\rm lim}$ interpolates linearly from base to tip. Set $c=\pos{\phi-\phi_{\rm lim}}$. The soft stop adds a resisting moment along the bending axis with magnitude
+\[
+ M_f=g_f k_{bj}\pos{c+\beta_f z_f},\qquad
+ z_f^+=a_fz_f+g_{\Delta f}(c^+-c).
+\]
+The fold memory uses the Maxwell step coefficients with $\tau_f=\tau_1$ in this fit and resets when closure vanishes. Thus crossing the limit increases resistance while allowing further folding. Torsion keeps the componentwise soft stop.
+\newpage
+\textbf{Breakaway.} Subtract the material and stop moments from the tendon and gravity loads to obtain residual $m$. Static threshold $B=\gamma\bar r_j C$ acts independently on each local bending axis. For continued slip in its previous direction the threshold is $\eta B$; rest or reversal requires $B$. With the applicable threshold $B_a$,
+\[
+ m'_a=\mathrm{sign}(m_a)\pos{|m_a|-B_a}.
+\]
+The previous slip sign is then updated. This creates an interval in which decreasing T5 can leave joints stationary. It is a joint-level approximation; a flat measured tip trace does not identify the physical friction interface.
+
+\textbf{Integration and history.} The overdamped step uses a diagonal local compliance. For bending in this fit its inverse is
+$K_{ja}[t_d/\Delta t+1-D_j+\sum_h\beta_{hj}g_h]$.
+The fold and breakaway laws modify the applied moment. The implementation advances the plastic reference first, accounts for the associated strain change in the Maxwell predictor, then applies $q^+=q\,\exp(C_{\rm step}m')$, normalizes, and updates recoverable strain and branch memory. The numerical damping time $t_d$ is distinct from either material relaxation time. The six cycles run continuously at 60 frames/s and four substeps/frame. Reference, memory, slip direction and softening history carry through cycle boundaries.
+
+\stage{6. Calibration and what the model reproduces}
+The fixed registration maps predicted and measured poses into a common frame. Position error is Euclidean distance; full orientation error is the shortest angle of $R_{\rm meas}^{T}R_{\rm sim}$. The objective can be written as
+\[
+ F=\sqrt{0.9(0.7P+0.3W)+0.1U}.
+\]
+$P$ averages squared position and orientation errors scaled by 20 mm and $40^\circ$, equally across matched loading/unloading branches and T5 bins centered at 3,5,\ldots,21 N (half-width 0.5 N). $W$ is the C6 displacement-gap mean-square error divided by measured mean-square gap and $0.13^2$. $U$ scores relative 3D translation and rotation over unloading intervals $20\to10\to5$ N, scaled by 5 mm and $10^\circ$. $P,U$ weight C1/C6 by 0.10/0.90. Intermediate cycles are replay checks on the same specimen and sequence.
+
+\begin{tabular}{lrr}\toprule
+Gen 33 diagnostic & Measured & Simulated\\\midrule
+C1 early unloading travel / rotation & 4.0 mm / 3.4$^\circ$ & 13.4 mm / 14.4$^\circ$\\
+C6 release travel / rotation & 19.0 mm / 18.1$^\circ$ & 16.6 mm / 27.4$^\circ$\\
+C1 to C6 signed end-bend change & 65.9$^\circ$ & 44.6$^\circ$\\\bottomrule
+\end{tabular}
+
+C6 loading/unloading position RMSE is 7.30/6.08 mm and full orientation RMSE is 12.53/7.36$^\circ$. The model captures a loading--unloading loop and permanent set, but it still rotates too far for the travel during release. Cycles 2--5 show measured plateau rotation falling from 2.6 to 0.6$^\circ$; simulated values stay around 4$^\circ$.
+\newpage
+\stage{Case 12 in the force domain}
+\includegraphics[width=\linewidth,height=0.32\textheight,keepaspectratio]{../hysteresis/spirob12-release-balance-gen100-20261203T190011Z/overlay.png}
+
+Measured and predicted tip displacement and rotation magnitude against T5 force. The solid fitted curve labeled Latest is the gen 33 reference. The objective compares registered position vectors and full orientations; two traces can agree in magnitude while differing in direction.
+
+\includegraphics[width=\linewidth,height=0.32\textheight,keepaspectratio]{../hysteresis/spirob12-release-balance-gen100-20261203T190011Z/cycles2-5.png}
+
+Continuous replay on the intervening cycles. The measured tip changes progressively less during early unloading; the model continues to rotate by roughly four degrees.
+\newpage
+\stage{Parameter ledger for the reference fit}
+Rounded values below correspond to one CMA solution. ``Inherited'' means active at a value carried into this run. Independent calibration of $E$ and $G$ concerns the model architecture; this particular run varied $E$ only.
+
+\begin{tabularx}{\linewidth}{lX}\toprule
+\multicolumn{2}{l}{\textbf{Optimized in this run (19 scalar coordinates)}}\\\midrule
+$E,\ a$ & 0.3571 MPa; 1.104 bending stiffness ratio\\
+$f_b,f_t,f_c,\ell$ & 0.7812, 0.5765, 0.4075, 0.4506\\
+$\beta_1,\tau_1$ & 0.3817, 2.038 s\\
+$Y_b,\lambda_b,n_b,n_t,\delta$ & $12.207^\circ$, 0.04104/s, 4.995, 0.7224, 0.1674\\
+$D_{\max},\epsilon_s$ & 0.001075, 0.6716 (dimensionless)\\
+$g_f,\beta_f$ & 8.562, 3.966\\
+$\gamma,\eta$ & 0.1189, 0.8957\\\midrule
+\multicolumn{2}{l}{\textbf{Inherited or fixed-active inputs}}\\\midrule
+$G,\beta_2,\tau_2$ & 1.236 MPa, 1.224, 1.020 s\\
+$d_\beta,d_\tau,d_Y,d_\lambda$ & 3.934, 1.325, 0.6163, 5.594 (tip/base ratios)\\
+$\rho,s_m,g$ & 172.5 kg/m$^3$, 0.2756, 9.81 m/s$^2$\\
+$Y_z,t_d$ & $8^\circ$ (revisit with torsional excitation), 0.08 s\\
+Fold limits; twist stop & Base $33.61^\circ$, tip $30^\circ$; twist $30^\circ$, gain 8\\
+$c_1,\ldots,c_{19}$ & Base to tip: 1.375, 1.094, 1.281, 1.178, 0.736, 1.040, 0.765, 0.800, 0.828, 1.043, 1.142, 1.383, 0.765, 0.957, 0.901, 0.947, 0.812, 0.743, 0.807\\\bottomrule
+\end{tabularx}
+
+\textbf{States versus parameters.} $q,q^p,e,z_1,z_2,H^\ast,z_f$, previous closure, and slip direction evolve during each simulation. Geometry, coefficients and initial conditions stay fixed during a replay. Inputs are timestamped tensions; tip pose is the observation. CMA adjusts parameters between replays. Recorded Poisson ratio 0.5 is bypassed when explicit $G$ is supplied. Contact stiffness, transverse compliance and kinematic hardening are zero in this reference.
+
+\textbf{Traceability.} The equations follow these simulator files.\\
+\path{spirob_quasistatic.py}\\
+\path{viscoelastic_plastic.py}\\
+\path{registered_fitness.py}\\
+Geometry is stored in \path{taper_arm_geometry_joint.csv}.\\
+The full-precision parameter record is \path{sliding/fit.json} under run\\
+\texttt{spirob12-release-balance-gen100-20261203T190011Z}.
+\newpage
+\stage{Worked example: one fixed point and one moving tip}
+A rigid segment of length $L=100$ mm pivots at the origin. Its moving endpoint is $(L\sin\theta,L\cos\theta)$. Tension $F$ acts through a constant 10 mm lever, giving moment $M=0.01F$. This teaching example uses scalar bend, linear overstress and a one-sided elastic fold stop. The full-arm model above also includes spatial parameters, two yield thresholds and a relaxing stop. Values here were chosen to activate each mechanism visibly.
+
+\begin{center}
+\begin{tikzpicture}[thick,>=Latex]
+\draw[dashed,gray] (0,0)--(0,2);
+\draw[teal,very thick] (0,0)--(1.35,1.65);
+\fill (0,0) circle (2pt) node[below]{fixed pivot};
+\fill[teal] (1.35,1.65) circle (2pt) node[right]{moving tip};
+\draw[->] (0,.8) arc (90:51:.8) node[midway,above] {$\theta$};
+\end{tikzpicture}
+\end{center}
+
+\textbf{Elastic.} $M=K\theta$ gives a reversible straight line under quasistatic loading. \textbf{Maxwell memory.} Add $M_h=K_hz_h$ with $\dot z_h=\dot e-z_h/\tau_h$ and $e=\theta-p$. During a force hold the tip continues moving. The loop closes after sufficient recovery when $p=0$. \textbf{Plasticity.} Give the hinge a natural angle $p$ evolving as $\dot p=\lambda\,\mathrm{sign}(e)[|e|-Y]_+$. Even after the Maxwell branches relax, a residual tip offset remains.
+
+\textbf{Fold resistance.} Add $K_f[\theta-\theta_f]_+$ to the resisting moment. This increases the slope of moment versus angle after engagement, limiting peak deflection. The elastic stop itself stores and returns energy. \textbf{Breakaway.} A joint at rest can sustain a residual moment up to $B_s=\gamma F r$; ongoing slip resists with $\eta B_s$. A reversal must overcome the static threshold. This can hold the angle briefly as tension drops. Compression is approximated by $F$ here. Each curve uses the same load and initial straight pose.
+
+\textbf{References.} For generalized Maxwell arms and branch relaxation, see \href{https://doc.comsol.com/6.3/doc/com.comsol.help.sme/sme_ug_theory.06.029.html}{COMSOL Structural Mechanics, Linear Viscoelasticity}. For the overstress formulation see P. Perzyna, \href{https://doi.org/10.1016/S0065-2156(08)70051-4}{Fundamental Problems in Viscoplasticity} (1966). For static and sliding thresholds see \href{https://openstax.org/books/university-physics-volume-1/pages/6-2-friction}{OpenStax, University Physics, vol.~1, sec.~6.2}. The rotational stop and compression-to-moment mapping are modeling choices for this example.
+\newpage
+\stage{What changes when each effect is added?}
+\includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio]{two-point-effects.pdf}
+
+All five hinges receive the same smooth pulse. Arrows distinguish loading and unloading. Gray dashed curves show the preceding model. The diamond marks the angle after a further 25 s at zero tension.
+\newpage
+\stage{Appendix A. Alternatives and selection decisions}
+Trials span several objective revisions. Only matched replays under the same objective isolate a parameter's local contribution. Earlier comparisons informed the architecture; their raw losses cannot rank every candidate against today's model.
+
+\textbf{Fractional Zener versus discrete Maxwell memory.} A fractional relaxation spectrum was tested to cover multiple timescales. Both descriptions produced similar cycle-level behavior in the early comparison. Two branches became the working baseline because they expose two interpretable relaxation times and the fractional fit did not resolve the C6 shape discrepancy. A later free-second-time trial selected 1.020 s versus 1.055 s inherited; restoring the inherited value kept about 94\% of the loss gain. The second branch remains active.
+
+\textbf{Routing friction, preload stiffness and breakaway profiles.} Routing friction tested attenuation of transmitted tension; it distorted the loop in an unfavorable direction. The retained frictionless guide geometry still produces joint compression. Separate preload-stiffening and spatial breakaway trials asked whether compression stiffens a joint or changes its slip threshold along the arm. In the later profile trial CMA sampled distal/base breakaway gains 0.717--1.223, and the best ratio remained 1. The established model keeps compression-dependent breakaway and separate static/sliding thresholds.
+
+\textbf{Self-contact, rigid offsets and taper corrections.} Nonadjacent contact was physically plausible and was tested both on and off. Similar fitted tip trajectories left its contribution to the plateau unresolved; contact was disabled for this fitting series. The local radial fold stop remains active. Geometric taper-slope and smooth distal stiffness corrections offered limited improvement; measured taper and the inherited joint stiffness scales were retained. Axial and transverse joint translation were tried to permit tip travel without additional rotation. For transverse compliance the later fit produced a peak joint shift of about $4.5\,10^{-5}$ mm, and the sign of its tiny score advantage reversed when the timestep was halved. The reference keeps rigid joint translations.
+
+\textbf{Independent joint yields, hardening and yield shape.} Nineteen independent angles test local fabrication variability, but tip-only fitting permits compensating stiffness and yield profiles. The current parameterization shares a base yield, applies a radius profile, and fits a two-threshold spread. Kinematic hardening shifts the yield center; isotropic growth or cyclic weakening changes its size with plastic history. Elliptical yield gives the two bending axes separate yield scales. These are plausible alternatives to circular radial flow, but the fitting sequence retained the simpler zero-hardening circular surface. The early componentwise nonlinear-flow trial and the retained nonlinear \emph{radial} flow law are distinct.
+
+\newpage
+\stage{Appendix A continued}
+\textbf{Alternative memory and softening laws.} Tests included Maxwell branches driven by total rather than recoverable bend, independent transient X/Y stiffness, transient stress in the yield criterion, and accumulated plastic strain rather than peak bend as the softening variable. They address how loading history is stored and coupled to plasticity. The reference keeps recoverable-strain memory, a spatial strength/time profile and peak-strain softening; these choices describe the selected branch of the search. Establishing which microscopic mechanism is present would require independent experiments.
+
+\textbf{Nonlinear spring and fold-stop variants.} A bend-dependent elastic tangent, nonlinear closure exponent, spatial stop gain and an independent stop relaxation time were tested to change the response at large curvature. The selected model uses a linear equilibrium spring with the peak-history correction, linear fold closure, constant stop gain and a transient stop moment. In a matched 50-generation trial a free stop-time ratio explored 0.612--1.807 and retained 1.000 despite distal stop engagement throughout the C6 plateau. Engagement alone therefore did not explain the measured plateau.
+
+\textbf{Distributed yield was retained after a wider test.} A local search near zero fitted a spread of only 0.174\%, and resetting it to zero improved the score slightly. Starting a second trial at 20\% explored 3.52--26.45\% and selected 14.64\%. Its score increased from 0.56892 to 0.89578 when spread was removed at fixed other parameters. This supports retaining the mechanism in that parameter combination, while the fitted separation varies across solutions.
+
+\textbf{Recovery remains an experimental extension.} The established reference carries the plastic bend forward. The follow-up trial adds a rate that relaxes the bending components of the plastic reference between steps. Its purpose is to change unloading and cycle-to-cycle evolution. A fixed-other zero-rate replay and intermediate-cycle checks are needed to judge its contribution.
+
+\textbf{Data and objective variants.} A mask on C1 unloading orientation tested possible sensor error; the current fit includes this region. Full 3D pose replaced scalar-only comparisons, a displacement-gap term emphasizes hysteresis width, and relative unloading pose emphasizes plateau and release. Adjusting cycle weights changes what is rewarded. Comparisons on C2--C5 test replay within the same actuation history. Separate specimens, twisting excitation and measured link poses would give stronger tests of parameter transfer and spatial identifiability.
+\end{document}

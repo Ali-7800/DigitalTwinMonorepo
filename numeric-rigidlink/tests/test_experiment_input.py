@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from actuation_csv import parse_experiment
+from spirob.data import parse_experiment
 
 
 class ExperimentInputTests(unittest.TestCase):

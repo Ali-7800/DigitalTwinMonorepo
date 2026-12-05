@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "solver": {
+    "name": "overdamped",
+    "substeps": 4,
+    "output_hz": 60,
+    "damping_time_s": 0.0
+  },
+  "robot": {},
+  "elasticity": {
+    "youngs_modulus_pa": 1400000.0,
+    "poisson_ratio": 0.5
+  },
+  "viscoelasticity": {
+    "model": "maxwell",
+    "branch_ratio": 0.8,
+    "relaxation_time_s": 1.4
+  },
+  "plasticity": {
+    "model": "rotational",
+    "yield_angle_deg": [
+      2.5,
+      2.5,
+      8.0
+    ],
+    "plastic_rate_s_inv": 6.0
+  },
+  "mechanics": {},
+  "run": {
+    "demo_cycles": 3,
+    "peak_force_N": 9.0,
+    "active_tendon": 1
+  }
+}

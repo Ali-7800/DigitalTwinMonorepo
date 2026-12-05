@@ -1,0 +1,121 @@
+\begingroup\small
+\stage{Reading the effects before the equations}
+An elastic spring recovers its original shape when its load is removed. The extensions below answer different questions about the response of a joint. Some describe the material inside the printed part, while others describe how parts touch or move against each other. Their contributions are combined in the arm simulation.
+
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+Effect & What to look for in an experiment & Main quantity to remember\\
+\midrule
+Viscoelasticity & Shape changes during a hold; response depends on loading speed & Relaxation time $\tau$\\
+Plastic flow & Residual bend remains after unloading and sufficient recovery & Natural angle $p$ or orientation $q^p$\\
+Softening & A previously loaded specimen needs less force to reach a given deformation & Maximum loading history $H^\ast$\\
+Fold resistance & A joint becomes harder to bend beyond a geometric angle & Engagement angle $\phi_{\rm lim}$\\
+Breakaway & A joint holds still as load changes, then starts moving & Static threshold $B_s$\\
+\bottomrule
+\end{tabularx}
+
+\textbf{Remember the controls.} Holding deformation fixed tests stress relaxation. Holding force fixed tests creep. Unloading to zero and waiting tests recovery and residual set. Repeating a cycle with the same peak tests how history changes the next response. Measuring these separately makes it easier to decide which effects are needed.
+
+\textbf{Remember the axes.} On a plot of moment against angle, a steeper slope means greater stiffness. On a plot of angle against moment, stiffness growth flattens the curve. A horizontal angle-versus-force segment means that force changes while angle stays nearly fixed.
+
+\textbf{Remember the energy.} A purely elastic element stores and returns energy. In a moment--angle loop, the enclosed work $\oint M\,d\theta$ represents net energy dissipated over a closed state cycle. In a transient cycle, changing internal stored energy also contributes. A force--tip-displacement curve represents actuator work only when the plotted force and displacement are a conjugate pair. T5 versus tip travel is a useful comparison plot, but the tendon excursion is the displacement conjugate to T5.
+
+\textbf{How to read the model choices.} The two-Maxwell constitutive law is linear in recoverable strain at fixed coefficients. Its memory makes it time dependent. Plastic flow, history softening and engagement thresholds add nonlinearities. Large rotations and pose-dependent tendon directions also make the complete arm response nonlinear. Each fitted joint represents the combined response of printed material, local geometry and interfaces over the tested conditions.
+
+The following pages give the physical origin, common materials, common models and uses of each extension. Examples are representative contexts in which the effect can matter. The corresponding mechanism in this SpiRob specimen remains a hypothesis to be checked against experiments.
+\endgroup
+\newpage
+
+\stage{Viscoelasticity: recovery takes time}
+\textbf{What happens and where it comes from.} A viscoelastic solid combines elastic storage with time-dependent internal rearrangement. In polymers, chain segments rearrange over a range of times, so loading speed and temperature influence the apparent stiffness. At fixed deformation, the stress can relax. At fixed force, deformation can grow gradually.
+
+\textbf{Materials and uses.} Rubber, TPU, polymer adhesives and many biological tissues exhibit time dependence. Models are useful for gasket preload, adhesive creep, vibration damping and soft-robot motion at different actuation speeds. The relaxation spectrum of a polymer reflects many internal processes. See \href{https://ris.utwente.nl/ws/portalfiles/portal/301365831/Polymers_from_structure_to_properties.pdf}{Polymers: From Structure to Properties, chapter 6}.
+
+\textbf{Common models.} Maxwell elements use a spring and dashpot in series. Kelvin--Voigt elements place them in parallel. A generalized Maxwell solid places relaxing arms in parallel with an equilibrium spring. A two-arm scalar version is
+\[
+ M=K_\infty e+\sum_{h=1}^2 K_hz_h,\qquad
+ \dot z_h=\dot e-z_h/\tau_h,\qquad \tau_h=\eta_h/K_h .
+\]
+Here $M$ is moment, $e$ recoverable angle, $K_\infty,K_h$ rotational stiffnesses and $\eta_h$ branch viscosities. A step in $e$ initially sees stiffness $K_\infty+K_1+K_2$ and, after relaxation, $K_\infty$. The same relaxation times need not equal the observed creep times. See \href{https://doc.comsol.com/6.3/doc/com.comsol.help.sme/sme_ug_theory.06.029.html}{COMSOL, Linear Viscoelasticity}.
+
+\textbf{Key information.} A substantial loop can arise without permanent plastic set. For the stable solid represented here, sufficiently long unloaded recovery removes the purely viscoelastic bend. Repeat the test at different speeds and include holds to identify the relevant times.
+
+\stage{Plasticity and viscoplasticity: the natural shape changes}
+\textbf{What happens and where it comes from.} Plastic deformation leaves a changed reference shape after the recoverable part unloads. Dislocation motion can enable this in ductile metals; molecular rearrangement can enable it in polymers. Copper, aluminum and yielding thermoplastics are familiar examples. Forming a metal bracket or predicting a permanently bent hinge requires plasticity. See \href{https://web.mit.edu/course/3/3.11/www/modules/ss.pdf}{Roylance, Stress--Strain Curves}.
+
+\textbf{Common models and key information.} Rate-independent plasticity uses a yield surface and a flow rule. Viscoplasticity lets the flow rate depend on overstress. A scalar educational form is
+\[
+ e=\theta-p,\quad M=Ke,\qquad
+ \dot p=\lambda Y\,\mathrm{sign}(e)
+       \left(\frac{[|e|-Y]_+}{Y}\right)^n .
+\]
+$p$ is the natural angle, $Y$ the angular yield threshold, $\lambda$ a rate and $n$ the flow exponent. Changing $p$ changes the shape the spring tries to recover. Rate dependence matters for long holds, manufacturing and polymer actuation. The arm uses an angle-based effective law inspired by overstress plasticity. Standard continuum implementations use stress-based yield criteria. See \href{https://doc.comsol.com/6.4/doc/com.comsol.help.sme/sme_ug_solid.07.024.html}{COMSOL, Viscoplasticity}. Residual bend over a short rest can also include slow viscoelastic recovery, so the rest duration matters.
+\newpage
+
+\stage{Distributed yield: different regions start flowing at different loads}
+\textbf{Physical idea.} A heterogeneous cross-section can start yielding gradually because its regions experience different local stresses or have different strengths. Printed walls, infill and imperfect joints motivate testing an effective spread. The measured tip pose does not directly reveal those local regions.
+
+\textbf{Common approaches and uses.} Fiber-section models divide a beam into regions with their own stresses and constitutive states. Multi-element plastic models can represent gradual yielding and broad hysteresis. These are useful for heterogeneous sections and progressive load redistribution. Our approximation averages flow at two thresholds,
+\[
+ Y_\pm=Y(1\pm\delta),\qquad
+ \Delta p=\tfrac12(\Delta p_-+\Delta p_+).
+\]
+$Y$ is nominal yield and $\delta$ is relative spread. Both contributions share a single plastic reference in this implementation. This is a compact phenomenological choice; independently evolving regions would require additional states.
+
+\textbf{Key information.} Spread changes how flow turns on. It does not, by itself, prescribe how yield changes from cycle to cycle. The equal contributions and their interpretation as weak and strong regions are modeling assumptions. The appendix records what the zero-spread replay established.
+
+\stage{History softening: loading can reduce subsequent resistance}
+\textbf{What happens and where it comes from.} A specimen may require less force on reloading to a previously reached deformation. In filled rubber, changes to the filler--polymer network can cause Mullins softening. Filled elastomers are common examples. Rubber components may be preconditioned before service because the first response differs from later responses. Energy-based pseudoelastic damage laws, including Ogden--Roxburgh, are common engineering models. See \href{https://docs.software.vt.edu/abaqusv2025/English/SIMACAEMATRefMap/simamat-c-mullins.htm}{Abaqus, Stress Softening in Rubberlike Materials}.
+
+\textbf{Common model and key information.} The current joint law uses a simpler peak-history stiffness reduction,
+\[
+ H^\ast(t)=\max_{u\le t}\frac{h(u)}{\epsilon_s},\quad
+ D=D_{\max}(1-e^{-H^\ast}),\quad M_{\rm eq}=(1-D)Ke .
+\]
+$h$ is a surface-strain proxy, $\epsilon_s$ its characteristic scale and $D_{\max}$ the maximum fractional reduction. Reaching a higher peak can increase the loss. Repeating exactly the same peak leaves this history variable unchanged. This peak-only law can therefore miss progressive conditioning under repeated equal-amplitude cycles.
+
+\textbf{TPU connection and uses.} Qi and Boyce associate TPU hysteresis and cyclic softening with evolving hard/soft domain structure. This motivates a history variable for TPU grippers, cushioning and repeated bending. The present scalar loss law is an approximation whose physical interpretation requires more data. A smaller restoring moment and a shifted natural shape affect different parts of the response. See \href{https://web.mit.edu/cortiz/www/Jerry/TPU_final.pdf}{Qi and Boyce, Stress--Strain Behavior of Thermoplastic Polyurethane}.
+\newpage
+
+\stage{Fold resistance: geometry adds stiffness after engagement}
+\textbf{What happens and where it comes from.} Adjacent faces can approach and press together as a joint folds. Local compression then produces additional resisting moment. The origin is geometry and contact compliance, so even an elastic material can show this piecewise response. A TPU hinge, a rubber bumper and a metal hinge with an end stop can all exhibit engagement.
+
+\textbf{Common approaches.} A simple rotational stop uses
+\[
+ c=[\phi-\phi_{\rm lim}]_+,\quad M_f=K_fc,\quad
+ U_f=\tfrac12K_fc^2 .
+\]
+$\phi$ is fold angle, $\phi_{\rm lim}$ the engagement angle, $K_f$ the added stiffness and $U_f$ stored energy. A contact calculation instead resolves a gap and contact force. Penalty methods approximate the constraint with force proportional to overclosure, while multiplier methods enforce contact more tightly. Such methods are used for joint limits, bumpers, assembly clearances and folded structures. See \href{https://docs.software.vt.edu/abaqusv2026/English/SIMACAEITNRefMap/simaitn-c-contactconstraints.htm}{Abaqus, Contact Constraint Enforcement}.
+
+\textbf{Key information.} An elastic stop returns its stored energy and permits motion beyond engagement when its stiffness is finite. A sharp change of slope at $\phi_{\rm lim}$ is expected. A physical soft layer may engage more gradually, which can be represented with a nonlinear pressure--closure law. See \href{https://docs.software.vt.edu/abaqusv2026/English/SIMACAEITNRefMap/simaitn-c-normalinteraction.htm}{Abaqus, Contact Pressure--Overclosure Relationships}.
+
+\textbf{In this arm.} The local fold law also carries a relaxing moment, using its own closure memory to represent time-dependent resistance in the engaged region. That combination can dissipate energy. It approximates local engagement without locating every contacting surface. The educational hinge figure uses the elastic stop to make its stiffness contribution easy to see.
+
+\stage{Breakaway: a changing load can leave the joint stationary}
+\textbf{What happens and where it comes from.} Contacting surfaces can resist a range of tangential loads before sliding. Microscopic contact and adhesion contribute to friction. Rubbery contacts, metal pivots and polymer sliding guides are common examples. Friction matters in brakes, bearings, cable guides and the reversal accuracy of robotic joints. See \href{https://openstax.org/books/university-physics-volume-1/pages/6-2-friction}{OpenStax, University Physics, section 6.2}.
+
+\textbf{Common approach.} Coulomb friction uses static and sliding thresholds. For a stationary joint, a rotational analogue gives
+\[
+ |m|\le B_s\ \Rightarrow\ \dot\theta=0,\qquad
+ B_k=\eta B_s,\qquad B_s=\gamma\bar r C,\quad 0<\eta\le1 .
+\]
+$m$ is the residual moment after spring and memory resistance, $C$ compression and $\bar r$ a lever length. $\gamma$ converts compression into an effective threshold. A numerical model must also specify how slip direction and reversal are handled.
+
+\textbf{Key information.} A reversal can leave a plateau while the residual moment crosses the sticking interval. Its duration depends on the restoring moment and loading path as well as the threshold. Sliding dissipates work; sticking holds the joint. The arm's compression-to-threshold mapping is a fitted approximation. Its contribution to a simulated plateau is evidence about this model; locating the physical interface would require observations of the joints.
+\newpage
+
+\stage{A short guide to the alternative model families}
+The appendix records the trial decisions. These definitions explain why the alternatives were plausible.
+
+\textbf{Nonlinear recoverable elasticity.} Large deformation can change tangent stiffness while preserving a recoverable natural shape. Polymer chain stretching can cause stiffening in elastomers such as silicone and rubber. Hyperelastic models derive stress from a strain-energy density, for example a neo-Hookean or Ogden law. They are used for seals, large-strain soft actuators and tissue mechanics. Their equilibrium force can depend nonlinearly on deformation; a separate memory or dissipation law is needed to describe rate-dependent loops. See \href{https://doc.comsol.com/6.3/doc/com.comsol.help.sme/sme_ug_theory.06.030.html}{COMSOL, Large Strain Viscoelasticity}.
+
+\textbf{Hardening and evolving yield.} Subsequent yielding can require a different load or depend on the loading direction. In metals, changing dislocation structure is one physical origin. Isotropic hardening changes the yield-surface size, while kinematic hardening moves its center through a backstress. These models are useful for cyclic metal loading, reverse yield and ratcheting. They are also used phenomenologically for other inelastic solids. The important distinction is between changing the yield threshold and changing the elastic stiffness. See \href{https://web.mit.edu/course/3/3.11/www/modules/ss.pdf}{Roylance, Stress--Strain Curves} and \href{https://doc.comsol.com/6.4/doc/com.comsol.help.sme/sme_ug_solid.07.024.html}{COMSOL, Viscoplasticity}.
+
+\textbf{Fractional memory.} A broad range of relaxation times can be approximated using a fractional derivative, often represented schematically as $\sigma+\tau^\alpha D_t^\alpha\sigma=\cdots$, $0<\alpha<1$. Fractional Zener and spring-pot models are used to fit broad power-law-like relaxation in polymers and soft matter. The order $\alpha$ controls the spectrum shape. A fitted fractional element summarizes temporal behavior without identifying a unique microscopic mechanism. See \href{https://doc.comsol.com/6.3/doc/com.comsol.help.sme/sme_ug_solid.07.016.html}{COMSOL, Viscoelasticity Models}.
+
+\textbf{Reference recovery.} A reference-angle decay $\dot p=-kp$ tests whether a retained bend relaxes during a rest or hold. Reversible internal rearrangement is a possible motivation in polymer systems. In this project it is an empirical candidate with a time scale $1/k$. A reference that decays during the observation window contributes recoverable set over that window. Long rest experiments are needed to distinguish it from very slow Maxwell recovery and persistent plasticity. Recovery was excluded from the reference snapshot.
+
+\textbf{Directional and spatial variation.} Print orientation, wall thickness and joint geometry can make the effective response direction- or position-dependent. Orthotropic stiffness, elliptical yield and spatial profiles are common parameterizations. They can be useful for printed structures and composites, but extra spatial parameters require observations that discriminate between locations. The current geometry and inherited joint stiffness factors are documented in the parameter ledger.
+
+\textbf{A practical identification sequence.} Begin with low-amplitude loading to estimate stiffness. Add holds and speed changes to estimate memory. Add unloading and long rests to assess residual set. Repeat peaks to assess softening or evolving thresholds, and observe individual joints through closure and reversal. This sequence provides distinct checks for the effects that can otherwise compensate for one another in a tip-only fit.
+\newpage
