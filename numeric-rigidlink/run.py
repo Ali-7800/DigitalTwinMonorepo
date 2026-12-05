@@ -172,10 +172,7 @@ def main(
                 raise ValueError("--interactive requires the Newton solver")
             if input_path or video or duration is not None or output:
                 raise ValueError("Live mode uses the browser controls; batch input, duration, video and output flags are unavailable")
-            if cfg.get("actuation", {}).get("mode") == "routed":
-                from visualization.routed import play as run_viewer
-            else:
-                from visualization.interactive import run_viewer
+            from visualization.interactive import run_viewer
 
             robot = build_simulation(cfg)
             run_viewer(robot, port)

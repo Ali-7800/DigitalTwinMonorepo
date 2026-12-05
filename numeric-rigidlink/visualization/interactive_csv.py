@@ -32,7 +32,7 @@ class ActuationCSV:
                 self.plot = gui.add_uplot(
                     tuple(np.array([0.0]) for _ in range(count + 1)),
                     series,
-                    title="CSV activation (N) vs time (s)",
+                    title=f"CSV command ({view.command_unit}) vs time (s)",
                     scales={"x": {"time": False}},
                     height=200,
                 )
