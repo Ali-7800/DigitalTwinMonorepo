@@ -168,7 +168,7 @@ class SpiRob:
         max_pull=0.06,
         command_scale=1.0,
         contact_object=None,
-        tip_shape="flat",
+        tip_shape="procedural",
     ):
         self.command_scale = command_scale   # CSV value that means "full pull"
         if num_tendon < 1:

@@ -8,7 +8,7 @@ Install the dependencies with `python -m pip install -r requirements.txt`. Run f
 
 The renderer revolves one asymmetric shoulder-and-bore profile scaled to each link’s outer radius in the shared arm geometry CSV. It approximates the printed silhouette, including the tip. Cylinders provide link collision geometry.
 
-The distal face defaults to flat for the printed arm. Use `--tip-shape round` for a rounded end-effector preview in either the viewer or a batch animation. Both visuals have the same axial reach and central bore. The option affects only the last visual mesh. Collision, inertia, tendon routing and the reported tip reference use the existing physics model.
+The default tip uses the original procedural link profile (`--tip-shape procedural`). Use `--tip-shape flat` or `--tip-shape round` to preview an alternative end effector in the viewer or a batch animation. All three visuals have the same axial reach and central bore. The option affects only the last visual mesh. Collision, inertia, tendon routing and the reported tip reference use the existing physics model.
 
 Runs default to free bending. Add `--fixture post` to either batch or interactive runs for a frictionless cylindrical obstacle (15 mm radius, 100 mm long, axis along Y, centered at x = 36 mm, y = 0, z = −230 mm). This is an idealized contact experiment. Replaying the original curved fixture would require its geometry.
 

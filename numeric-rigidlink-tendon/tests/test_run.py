@@ -12,7 +12,7 @@ class RunTests(unittest.TestCase):
     def test_constitutive_selection_and_saved_configuration(self):
         with tempfile.TemporaryDirectory() as output:
             for law, flags in (("linear", ["--fixture", "post"]), ("maxwell", ["-C", "maxwell", "--branch-stiffness", "0.3"]),
-                               ("fractional", ["--constitutive", "fractional", "--alpha", "0.4"])):
+                               ("fractional", ["--constitutive", "fractional", "--alpha", "0.4", "--tip-shape", "flat"])):
                 if law == "maxwell":
                     flags += ["--relaxation-time", "2", "--tip-shape", "round"]
                 # The linear fixture run must survive the full 0.5 s ramp and a hold.
@@ -22,7 +22,7 @@ class RunTests(unittest.TestCase):
                 config = json.loads((Path(output) / f"{law}.json").read_text())
                 self.assertEqual(config["constitutive"], law)
                 self.assertEqual(config["fixture"], "post" if law == "linear" else "none")
-                self.assertEqual(config["model_parameters"]["tip_shape"], "round" if law == "maxwell" else "flat")
+                self.assertEqual(config["model_parameters"]["tip_shape"], {"linear": "procedural", "maxwell": "round", "fractional": "flat"}[law])
                 self.assertEqual(config["model_parameters"]["links"], 20)
                 self.assertEqual(config["model_parameters"]["poisson_ratio"], 0.5)
                 self.assertEqual(config["actuation"]["units"], "N")

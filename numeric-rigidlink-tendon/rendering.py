@@ -9,7 +9,7 @@ def tapered_link_mesh(radius, *, tip_shape=None, sides=64):
     # Ordered from the lower shoulder up the outer wall, then back down the bore.
     # Visual height follows the printed taper, including at the terminal link
     # where the last measured joint spacing is much shorter than the part.
-    if tip_shape is None:
+    if tip_shape in (None, "procedural"):
         distal = [(-0.58, 0.21), (-0.45, 1.0)]
     elif tip_shape == "flat":
         distal = [(-0.58, 1.0)]

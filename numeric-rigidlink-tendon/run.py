@@ -72,7 +72,7 @@ def main():
     parser.add_argument("--fractional-coefficient", type=float, default=0.01)
     parser.add_argument("--alpha", type=float, default=0.3)
     parser.add_argument("--history-seconds", type=float, default=2.0)
-    parser.add_argument("--tip-shape", choices=("flat", "round"), default="flat",
+    parser.add_argument("--tip-shape", choices=("procedural", "flat", "round"), default="procedural",
                         help="Visual shape of the distal end of the last link")
     parser.add_argument("--fixture", choices=("none", "post"), default="none",
                         help="Optional fixed cylindrical post for external contact")
