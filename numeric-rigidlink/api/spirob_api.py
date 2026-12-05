@@ -26,6 +26,8 @@ def create_app(device=None, num_tendon=None, ramp_time=None, *, config=CONFIGS):
     cfg = load_config(config)
     if cfg["solver"]["name"] != "newton":
         raise ValueError("The lockstep force API requires the Newton solver")
+    if cfg.get("actuation", {}).get("mode", "force") != "force":
+        raise ValueError("The lockstep force API accepts prescribed tension only")
     if device is not None:
         cfg["solver"]["device"] = device
     if num_tendon is not None:

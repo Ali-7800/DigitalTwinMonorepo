@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "solver": {
+    "name": "newton",
+    "device": "cpu",
+    "substeps": 64,
+    "velocity_annealing_rate_s_inv": 10.0,
+    "joint_damping": 0.15,
+    "integration": "xpbd_legacy"
+  },
+  "robot": {},
+  "elasticity": {
+    "youngs_modulus_pa": 5000000.0,
+    "poisson_ratio": 0.5
+  },
+  "viscoelasticity": {
+    "model": "linear"
+  },
+  "plasticity": {
+    "model": "none"
+  },
+  "mechanics": {},
+  "run": {},
+  "actuation": {
+    "mode": "routed",
+    "input_units": "mm",
+    "tip_shape": "procedural",
+    "fixture": "none",
+    "max_pull": 0.06,
+    "k_len": 10.0,
+    "c_len": 0.0
+  }
+}

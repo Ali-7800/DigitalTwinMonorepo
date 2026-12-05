@@ -20,6 +20,10 @@ from simulation import build_newton_robot
 
 def run_dynamic(args, *, record_state=None):
     model = args.constitutive
+    actuator = getattr(args, "actuation", {})
+    routed = actuator.get("mode") == "routed"
+    max_pull_mm = actuator.get("max_pull", 0.06) * 1000.0
+    legacy_input = routed and actuator.get("input_units") == "legacy_normalized"
     if args.num_tendon < 1 or not math.isfinite(args.ramp_time) or args.ramp_time < 0:
         raise ValueError(
             "num-tendon must be positive and ramp-time finite and nonnegative"
@@ -32,18 +36,22 @@ def run_dynamic(args, *, record_state=None):
         try:
             content = args.input.read_bytes()
             header = content.splitlines()[0].decode("utf-8-sig") if content else ""
-            data = (
-                parse_experiment(content, args.num_tendon)
-                if "cycle_elapsed_s" in header
-                else parse_actuation(content, args.num_tendon, 50)
-            )
+            if "cycle_elapsed_s" in header:
+                if routed:
+                    raise ValueError("Measured load CSVs provide force; routed input requires commanded cable pull")
+                data = parse_experiment(content, args.num_tendon)
+            else:
+                maximum = max_pull_mm if routed else 50
+                data = parse_actuation(content, args.num_tendon, 1 if legacy_input else maximum)
+                if legacy_input:
+                    data[:, 1:] *= max_pull_mm
         except (OSError, UnicodeDecodeError, ValueError) as exc:
             raise ValueError(str(exc))
         duration = args.duration if args.duration is not None else data[-1, 0]
     else:
         duration = args.duration if args.duration is not None else 2.0
         target = np.zeros(args.num_tendon)
-        target[0] = 1.0
+        target[0] = max_pull_mm if routed else 1.0
         data = np.array(
             [[0, *np.zeros(args.num_tendon)], [max(args.ramp_time, 1e-9), *target]]
         )
@@ -63,25 +71,42 @@ def run_dynamic(args, *, record_state=None):
         q, w = poses[-1, 3:6], poses[-1, 6]
         local = np.array([0.0, 0.0, -robot.segment_length / 2])
         tip = poses[-1, :3] + local + 2 * np.cross(q, np.cross(q, local) + w * local)
+        tension = robot.tension.numpy().copy() if routed else robot.applied_tensions
+        if routed and (not np.isfinite(poses).all() or not np.isfinite(tension).all()):
+            raise ValueError(f"Non-finite simulation state at {robot.sim_time:.6f} s")
         rows.append(
             [
                 robot.sim_time,
                 *tip,
-                *robot.applied_tensions,
+                *tension,
                 *values_at(robot.sim_time),
                 *poses.ravel(),
             ]
         )
         shapes.append(np.vstack(([0.0, 0.0, 0.0], poses[:, :3], tip)))
         if record_state is not None:
-            record_state(robot.sim_time, robot, values_at(robot.sim_time))
+            record_state(robot.sim_time, robot, tension if routed else values_at(robot.sim_time))
 
     record()
-    for _ in range(math.ceil(duration / robot.frame_dt)):
-        robot.applied_tensions = values_at(robot.sim_time + robot.frame_dt)
-        robot.advance_frame()
-        record()
     args.output.mkdir(parents=True, exist_ok=True)
+    viewer = None
+    if getattr(args, "usd", False):
+        import newton
+        viewer = newton.viewer.ViewerUSD(output_path=str(args.output / f"{model}.usd"))
+    try:
+        if viewer is not None:
+            viewer.set_model(robot.model)
+        for _ in range(math.ceil(duration / robot.frame_dt)):
+            robot.applied_tensions = values_at(robot.sim_time + robot.frame_dt)
+            robot.advance_frame()
+            record()
+            if viewer is not None:
+                viewer.begin_frame(robot.sim_time)
+                viewer.log_state(robot.state_0)
+                viewer.end_frame()
+    finally:
+        if viewer is not None:
+            viewer.close()
     prefix = args.output / model
     parameters = inspect.signature(SpiRob).bind(**options)
     parameters.apply_defaults()
@@ -93,7 +118,7 @@ def run_dynamic(args, *, record_state=None):
     configuration = {
         "constitutive": args.constitutive,
         "plasticity": getattr(args, "plasticity_settings", {"model": "none"}),
-        "control": "force",
+        "control": "routed" if routed else "force",
         "device": args.device,
         "model_parameters": geometry_and_solver,
         "material_parameters": material,
@@ -108,7 +133,7 @@ def run_dynamic(args, *, record_state=None):
             **robot.solver_settings(),
             "frame_dt_s": robot.frame_dt,
             "substep_dt_s": robot.dt,
-            "gravity_m_s2": [0.0, 0.0, -9.81],
+            "gravity_m_s2": [0.0, 0.0, robot.gravity_z],
             "velocity_annealing_rate_s_inv": robot.velocity_annealing_rate_s_inv,
             "joint_damping": robot.joint_damping,
             "hard_joint_limit_multiplier": 2.0,
@@ -119,17 +144,19 @@ def run_dynamic(args, *, record_state=None):
         "requested_duration_s": duration,
         "actual_duration_s": robot.sim_time,
         "actuation": {
-            "units": "N",
+            "units": "mm" if routed else "N",
             "source": str(args.input) if args.input else "default",
             "time_and_tendon_values": data.tolist(),
         },
     }
+    if routed:
+        configuration["routed_actuation"] = actuator
     with prefix.with_suffix(".json").open("w") as f:
         json.dump(configuration, f, indent=2, allow_nan=False)
         f.write("\n")
     from spirob.data import simulation_schema
 
-    simulation_schema(args.num_tendon, robot.n).write(prefix.with_suffix(".csv"), rows)
+    simulation_schema(args.num_tendon, robot.n, command_unit="mm" if routed else "N").write(prefix.with_suffix(".csv"), rows)
     result = np.asarray(rows)
     fig, axes = plt.subplots(2, 1, figsize=(8, 7), sharex=True)
     axes[0].plot(result[:, 0], result[:, 1:4])

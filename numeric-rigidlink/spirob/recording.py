@@ -78,10 +78,17 @@ class StateRecorder:
             )
             equilibrium = k * strain
             if hasattr(robot.material, "branches"):
-                branches = np.pad(robot.material.branches, ((0, 0), (0, 0), (0, 1)))
+                branch_state = robot.material.branches
+                if hasattr(branch_state, "numpy"):
+                    branch_state = branch_state.numpy().reshape(-1, robot.n - 1, 2)
+                branches = np.pad(branch_state, ((0, 0), (0, 0), (0, 1)))
             else:
                 branches = np.zeros((0, len(strain), 3))
-            if hasattr(robot.material, "history") and len(robot.material.history):
+            if hasattr(getattr(robot.material, "history", None), "numpy"):
+                # The routed adapter writes the current memory torque directly to bending DOFs.
+                moment = -robot.control.joint_f.numpy()[robot.dof_indices].reshape(-1, 2)
+                memory_override = np.pad(moment, ((0, 0), (0, 1)))
+            elif hasattr(robot.material, "history") and len(robot.material.history):
                 history = np.asarray(robot.material.history)
                 derivative = np.tensordot(
                     robot.material.weights[: len(history)], history, axes=(0, 0)

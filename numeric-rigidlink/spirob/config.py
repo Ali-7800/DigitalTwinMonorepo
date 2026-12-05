@@ -78,11 +78,12 @@ def load_config(path=CONFIGS):
         "mechanics",
         "run",
         "fit",
+        "actuation",
     }
     unknown = config.keys() - allowed
     if unknown:
         raise ValueError(f"Unknown configuration sections: {sorted(unknown)}")
-    for section in allowed - {"schema_version"}:
+    for section in allowed - {"schema_version", "actuation"}:
         config.setdefault(section, {})
         if not isinstance(config[section], dict):
             raise ValueError(f"{section} must be an object")
@@ -217,6 +218,7 @@ def from_legacy_newton(raw):
         if key in params
     }
     return dict(
+        **({"actuation": deepcopy(raw["routed_actuation"])} if "routed_actuation" in raw else {}),
         schema_version=1,
         solver={
             "name": "newton",
@@ -291,6 +293,26 @@ def validate_runtime(config):
     """Reject misspelled or unsupported settings before constructing a simulation."""
     _finite(config)
     solver = config["solver"]
+    actuator = config.get("actuation", {})
+    if not isinstance(actuator, dict):
+        raise ValueError("actuation must be an object")
+    mode = actuator.get("mode", "force")
+    if mode not in ("force", "routed"):
+        raise ValueError("actuation.mode must be force or routed")
+    if mode == "routed":
+        if solver["name"] != "newton" or solver.get("integration") != "xpbd_legacy":
+            raise ValueError("Routed tendons require the Newton XPBD solver")
+        if config["plasticity"].get("model", "none") != "none":
+            raise ValueError("The routed Warp materials support elastic and viscoelastic response")
+        if actuator.get("fixture", "none") not in ("none", "post"):
+            raise ValueError("fixture must be none or post")
+        if actuator.get("input_units", "mm") not in ("mm", "legacy_normalized"):
+            raise ValueError("input_units must be mm or legacy_normalized")
+        supported = {"mode", "fixture", "tip_shape", "k_len", "c_len", "max_pull", "input_units"}
+    else:
+        supported = {"mode"}
+    if actuator.keys() - supported:
+        raise ValueError(f"Unknown {mode} actuation settings: {sorted(actuator.keys() - supported)}")
     defaults = (
         NEWTON_DAMPING_DEFAULTS
         if solver["name"] == "newton"
@@ -340,6 +362,7 @@ def validate_runtime(config):
         "output",
         "duration",
         "demo_cycles",
+        "usd",
         "peak_force_N",
         "active_tendon",
     }

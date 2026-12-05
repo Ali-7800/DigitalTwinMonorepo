@@ -238,6 +238,8 @@ def newton_args(cfg, output):
         alpha=visc.get("alpha", 0.3),
         history_seconds=visc.get("history_seconds", 2.0),
         robot_options=options,
+        actuation=cfg.get("actuation", {}),
+        usd=cfg["run"].get("usd", False),
         plasticity_factory=factory,
         plasticity_settings=dict(cfg["plasticity"]),
     )
@@ -272,6 +274,16 @@ def build_newton_robot(
         ):
             raise ValueError("equilibrium stiffness must be finite and positive")
         options["stiffness"] = args.equilibrium_stiffness
+        actuator = getattr(args, "actuation", {})
+        routed = actuator.get("mode") == "routed"
+        if routed:
+            from solvers.routed import RoutedSpiRob
+            from spirob.materials.warp_joint import Linear, GeneralizedMaxwell, FractionalKelvinVoigt
+            if joint_loads is not None or apply_body_loads is not None:
+                raise ValueError("Routed tendons supply their own load provider")
+            if actuator.get("fixture") == "post":
+                from scene import cylindrical_post
+                scene_objects = (*scene_objects, cylindrical_post())
         if model == "linear":
             material = {}
             factory = Linear
@@ -307,14 +319,17 @@ def build_newton_robot(
                 shape, dt, fractional_coefficient, args.alpha, args.history_seconds
             )
         load_options = {"joint_loads": joint_loads} if joint_loads is not None else {}
-        robot = ViscoelasticSpiRob(
-            scene_objects=scene_objects,
-            apply_body_loads=apply_body_loads,
-            **load_options,
-            **options,
-            material_factory=factory,
-            plasticity=getattr(args, "plasticity_factory", None),
-        )
+        if routed:
+            cable_options = {key: actuator[key] for key in ("tip_shape", "k_len", "c_len", "max_pull")
+                             if key in actuator}
+            robot = RoutedSpiRob(**options, **cable_options, scene_objects=scene_objects,
+                                 material_factory=factory)
+        else:
+            robot = ViscoelasticSpiRob(
+                scene_objects=scene_objects, apply_body_loads=apply_body_loads,
+                **load_options, **options, material_factory=factory,
+                plasticity=getattr(args, "plasticity_factory", None),
+            )
     except ValueError as exc:
         raise ValueError(str(exc))
 
