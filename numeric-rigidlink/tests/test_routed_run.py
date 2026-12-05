@@ -9,6 +9,15 @@ from pathlib import Path
 
 
 class RunTests(unittest.TestCase):
+    def test_routed_fit_rejected(self):
+        from click.testing import CliRunner
+        from fit import main
+
+        result = CliRunner().invoke(main, ["--config", "configs/routed.json",
+                                           "--constitutive", "maxwell"])
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("requires force commands", result.output)
+
     def test_constitutive_selection_and_saved_configuration(self):
         with tempfile.TemporaryDirectory() as output:
             for law, flags in (("linear", ["--fixture", "post"]), ("maxwell", ["-C", "maxwell", "--branch-stiffness", "0.3"]),

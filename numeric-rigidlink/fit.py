@@ -70,6 +70,8 @@ def main(
             if value is not None:
                 cfg["solver"][key] = value
         validate_runtime(cfg)
+        if cfg.get("actuation", {}).get("mode") == "routed":
+            raise ValueError("Routed cable-pull fitting is unsupported; the Newton fitter requires force commands")
         if constitutive:
             cfg["viscoelasticity"]["model"] = constitutive
         settings = dict(cfg["fit"])
