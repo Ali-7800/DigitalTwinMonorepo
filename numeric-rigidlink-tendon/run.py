@@ -72,6 +72,8 @@ def main():
     parser.add_argument("--fractional-coefficient", type=float, default=0.01)
     parser.add_argument("--alpha", type=float, default=0.3)
     parser.add_argument("--history-seconds", type=float, default=2.0)
+    parser.add_argument("--tip-shape", choices=("flat", "round"), default="flat",
+                        help="Visual shape of the distal end of the last link")
     parser.add_argument("--fixture", choices=("none", "post"), default="none",
                         help="Optional fixed cylindrical post for external contact")
     args = parser.parse_args()
@@ -117,6 +119,7 @@ def main():
     wp.set_device(args.device)
     options = dict(
         num_tendon=args.num_tendon,
+        tip_shape=args.tip_shape,
         ramp_time=args.ramp_time,
         twist_stiffness=args.twist_stiffness,
     )

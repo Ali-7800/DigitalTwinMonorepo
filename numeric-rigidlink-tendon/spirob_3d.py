@@ -168,6 +168,7 @@ class SpiRob:
         max_pull=0.06,
         command_scale=1.0,
         contact_object=None,
+        tip_shape="flat",
     ):
         self.command_scale = command_scale   # CSV value that means "full pull"
         if num_tendon < 1:
@@ -351,7 +352,7 @@ class SpiRob:
                 
             )
             builder.add_shape_mesh(
-                b, mesh=tapered_link_mesh(r), color=(0.45, 0.43, 0.98),
+                b, mesh=tapered_link_mesh(r, tip_shape=tip_shape if i == links - 1 else None), color=(0.45, 0.43, 0.98),
                 cfg=newton.ModelBuilder.ShapeConfig(
                     density=0, has_shape_collision=False, has_particle_collision=False,
                 ),
