@@ -425,7 +425,7 @@ class SpiRob:
         builder.color()
 
         self.model = builder.finalize()
-        self.solver = newton.solvers.SolverXPBD(self.model, iterations=24)
+        self.solver = self._make_solver()
         self.state_0 = self.model.state()
         self.state_1 = self.model.state()
         self.control = self.model.control()
@@ -459,6 +459,11 @@ class SpiRob:
         self._original_q = self.model.joint_q.numpy().copy()
         self._original_qd = self.model.joint_qd.numpy().copy()
 
+    def _make_solver(self):
+        # Adjacent D6 joints correct the same light link in one XPBD iteration.
+        # Under-relax angular corrections to avoid amplifying its angular velocity.
+        return newton.solvers.SolverXPBD(self.model, iterations=24, joint_angular_relaxation=0.2)
+
     def reset(self):
         self.state_0.joint_q.assign(self._original_q)
         self.state_0.joint_qd.assign(self._original_qd)
@@ -466,7 +471,7 @@ class SpiRob:
             self.model, self.state_0.joint_q, self.state_0.joint_qd, self.state_0
         )
         self.state_1 = self.model.state()
-        self.solver = newton.solvers.SolverXPBD(self.model, iterations=24)
+        self.solver = self._make_solver()
         self.sim_time = 0.0
         self.applied_tensions.fill(0.0)
         self.ramp_start.fill(0.0)

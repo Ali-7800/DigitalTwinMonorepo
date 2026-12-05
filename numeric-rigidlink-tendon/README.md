@@ -8,4 +8,4 @@ Install the dependencies with `python -m pip install -r requirements.txt`. Run f
 
 The visual mesh revolves each printed link’s outer and central-bore profiles from `link_profiles.csv`. Profiles are normalized to the link radius and half-length in the shared geometry CSV. They approximate the axisymmetric envelope and omit off-axis tendon holes. Each link retains its cylindrical collision shape. The curved fixture uses an indexed text OBJ in meters and simulation axes, converted from the original contact surface.
 
-XPBD runs at 64 substeps per frame with 24 solver iterations. Tendon forces, soft-limit targets and bending history updates operate on Warp arrays. Frame-level input, recording and visual geometry construction use NumPy.
+XPBD runs at 64 substeps per frame with 24 solver iterations. Angular joint relaxation is 0.2 to stabilize the tapered chain during a sustained tendon pull. Tendon forces, soft-limit targets and bending history updates operate on Warp arrays. Frame-level input, recording and visual geometry construction use NumPy.

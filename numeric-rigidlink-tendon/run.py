@@ -186,6 +186,8 @@ def main():
         local = np.array([0.0, 0.0, -robot.segment_length / 2])
         tip = poses[-1, :3] + local + 2 * np.cross(q, np.cross(q, local) + w * local)
         tension = robot.tension.numpy().copy()          # actual tendon tension [N]
+        if not np.isfinite(poses).all() or not np.isfinite(tension).all():
+            raise FloatingPointError(f"Non-finite simulation state at {robot.sim_time:.6f} s")
         rows.append(
             [
                 robot.sim_time,
@@ -202,14 +204,16 @@ def main():
     viewer = newton.viewer.ViewerUSD(output_path=f"spirob_sim_{args.name}.usd")
     viewer.set_model(robot.model)
 
-    for _ in range(math.ceil(duration / robot.frame_dt)):
-        robot.applied_tensions = values_at(robot.sim_time + robot.frame_dt)
-        robot.advance_frame()
-        record() #at each step
-        viewer.begin_frame(robot.sim_time)
-        viewer.log_state(robot.state_0)
-        viewer.end_frame()
-    viewer.close()
+    try:
+        for _ in range(math.ceil(duration / robot.frame_dt)):
+            robot.applied_tensions = values_at(robot.sim_time + robot.frame_dt)
+            robot.advance_frame()
+            record() #at each step
+            viewer.begin_frame(robot.sim_time)
+            viewer.log_state(robot.state_0)
+            viewer.end_frame()
+    finally:
+        viewer.close()
     
     args.output.mkdir(parents=True, exist_ok=True)
     prefix = args.output / model
@@ -233,7 +237,8 @@ def main():
         },
         "solver": {
             "method": "XPBD",
-            "iterations": 24,
+            "iterations": robot.solver.iterations,
+            "joint_angular_relaxation": robot.solver.joint_angular_relaxation,
             "frame_dt_s": robot.frame_dt,
             "substep_dt_s": robot.dt,
             "gravity_m_s2": [0.0, 0.0, -9.81],
