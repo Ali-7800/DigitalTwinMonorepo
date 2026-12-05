@@ -9,6 +9,18 @@ from pathlib import Path
 
 
 class RunTests(unittest.TestCase):
+    def test_generated_force_profile_uses_newtons(self):
+        from spirob.data import read_command_csv
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "force.csv"
+            subprocess.run([sys.executable, "-m", "actuation.make_actuation",
+                            "0", "0", "1", "0", "0", "--out", str(path)],
+                           check=True, stdout=subprocess.DEVNULL)
+            commands = read_command_csv(path.read_bytes(), 6, {})
+            self.assertEqual(commands[:, 1].max(), 1.0)
+            self.assertFalse(commands[:, 2:].any())
+
     def test_command_csv_pull_units(self):
         from spirob.data import read_command_csv
 

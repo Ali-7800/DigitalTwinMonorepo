@@ -257,7 +257,7 @@ a historical normalized pull CSV, set
 `actuation.input_units` to `legacy_normalized` in a copy of the preset. A value
 of 1 then requests `max_pull` meters at the original default scale. Standalone
 tendon-run JSONs select this legacy conversion automatically. New experimental load files in kgf belong to
-force replay. The ramp/hold force-profile generator is available with
+force replay. The ramp/hold force-profile generator takes start, peak, end, and step in newtons and writes force commands in newtons. Run
 `python -m actuation.make_actuation --help`.
 
 The routed scene defaults to free bending. The optional post is frictionless,
