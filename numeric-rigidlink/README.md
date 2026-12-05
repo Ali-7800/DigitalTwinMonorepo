@@ -237,3 +237,32 @@ Use the usual Newton configuration options, for example
 `python run.py --interactive -C maxwell --port 8090`. Ctrl-C ends the live session.
 
 The [lockstep HTTP API](api/README.md) runs the configured Newton model for a remote MPC client.
+
+## Routed cable pull and external contact
+
+Use the routed XPBD preset for the measured taper, zero gravity, and cable loads
+applied at the guides. Each spring uses its initial routed length as its rest
+length. The preset uses 64 substeps, 24 solver iterations and 0.2 angular joint
+relaxation. The existing force-controlled configurations retain their own settings.
+
+```sh
+python run.py --config configs/routed.json --fixture post --duration 1 --output output/post
+python run.py --config configs/routed.json --interactive --tip-shape round
+python run.py --config configs/routed.json --input pull.csv --usd --output output/replay
+```
+
+Routed CSV input uses `time_s,tendon_1,...,tendon_6` with commanded shortening
+in **millimeters**. The default ramp pulls the first cable 60 mm over 0.5 s and
+holds. Output separates `command_*_mm` from calculated `tension_*_N`. For
+a historical normalized pull CSV in the range 0–1, set
+`actuation.input_units` to `legacy_normalized` in a copy of the preset. A value
+of 1 then requests `max_pull` meters. Experimental load files in kgf belong to
+force replay. The ramp/hold force-profile generator is available with
+`python -m actuation.make_actuation --help`.
+
+The routed scene defaults to free bending. The optional post is frictionless,
+15 mm in radius and 100 mm long, centered at (36, 0, −230) mm along the Y axis.
+The terminal visual supports `procedural` (default), `flat`, and `round`.
+Collision uses cylinders for all three. The live viewer requires `viser>=1.1,<2`;
+USD export requires `usd-core` and writes the animation in the run's output
+directory. The routed workflow was tested with Newton 1.8.0.

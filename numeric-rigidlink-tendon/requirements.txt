@@ -1,4 +1,0 @@
-newton==1.8.0
-matplotlib
-usd-core
-viser
