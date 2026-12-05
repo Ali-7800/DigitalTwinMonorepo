@@ -18,16 +18,7 @@ import warp as wp
 import newton
 
 from actuation_csv import parse_actuation, parse_experiment
-from contact_objects import ContactMesh
-
-
-def curved_fixture():
-    import trimesh
-    mesh = trimesh.load_mesh(Path(__file__).with_name("curved_fixture.obj"), process=False)
-    width = np.ptp(mesh.vertices[:, 1])
-    return ContactMesh(np.asarray(mesh.vertices, dtype=np.float32),
-                       np.asarray(mesh.faces, dtype=np.int32).ravel(),
-                       position=wp.vec3(0.06, 0.5 * width, -0.23), mu=0)
+from contact_objects import ContactCylinder
 
 
 def main():
@@ -81,8 +72,15 @@ def main():
     parser.add_argument("--fractional-coefficient", type=float, default=0.01)
     parser.add_argument("--alpha", type=float, default=0.3)
     parser.add_argument("--history-seconds", type=float, default=2.0)
+    parser.add_argument("--fixture", choices=("none", "post"), default="none",
+                        help="Optional fixed cylindrical post for external contact")
     args = parser.parse_args()
-    contact_object = curved_fixture()
+    contact_object = None
+    if args.fixture == "post":
+        contact_object = ContactCylinder(
+            radius=0.015, half_height=0.05, position=wp.vec3(0.036, 0, -0.23),
+            quaternion=wp.quat_from_axis_angle(wp.vec3(1, 0, 0), math.pi / 2), mu=0,
+        )
     model = args.constitutive
     if args.num_tendon < 1 or not math.isfinite(args.ramp_time) or args.ramp_time < 0:
         parser.error("num-tendon must be positive and ramp-time finite and nonnegative")
@@ -224,6 +222,7 @@ def main():
         geometry_and_solver["twist_stiffness"] = geometry_and_solver["stiffness"]
     configuration = {
         "constitutive": args.constitutive,
+        "fixture": args.fixture,
         "control": "force",
         "device": args.device,
         "model_parameters": geometry_and_solver,

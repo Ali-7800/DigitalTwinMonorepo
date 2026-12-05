@@ -1,26 +1,16 @@
 """Procedural visuals from axial sections of the printed CAD links."""
 
-from functools import lru_cache
-from pathlib import Path
-
 import newton
 import numpy as np
 
 
-@lru_cache(maxsize=1)
-def _profiles():
-    return np.loadtxt(Path(__file__).with_name("link_profiles.csv"), delimiter=",", skiprows=1)
-
-
-def tapered_link_mesh(radius, half_length, *, link_number, sides=64):
-    """Revolve the printed link's outer wall and central bore about local Z."""
-    profiles = _profiles()
-    section = profiles[profiles[:, 0] == link_number]
-    if not len(section):
-        raise ValueError(f"No printed profile for link {link_number}")
-    z = section[:, 1] * half_length
-    heights = np.concatenate((z, z[::-1]))
-    radii = radius * np.concatenate((section[:, 2], section[::-1, 3]))
+def tapered_link_mesh(radius, *, sides=64):
+    """Revolve a common asymmetric CAD cross-section scaled by the outer radius."""
+    # Ordered from the lower shoulder up the outer wall, then back down the bore.
+    # Visual height follows the printed taper, including at the terminal link
+    # where the last measured joint spacing is much shorter than the part.
+    heights = radius * np.array([-0.58, -0.45, 0.17, 0.46, 0.58, 0.58, -0.58])
+    radii = radius * np.array([0.21, 1.0, 1.0, 0.22, 0.22, 0.11, 0.11])
     angles = np.arange(sides) * (2 * np.pi / sides)
     x = radii[:, None] * np.cos(angles)
     y = radii[:, None] * np.sin(angles)
