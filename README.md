@@ -1,7 +1,7 @@
 # Monorepo for Soft-Arm Digital-Twin Experiments
 
 This monorepo was developed for soft-arm motion-capture experiments, mainly for monitoring and controlling tendon-driven or pneumatic soft actuators.
-Tools and features include monitoring and debugging tools, as well as technical details for turning a Raspberry Pi into an experimental apparatus.
+The tools cover Raspberry Pi setup, hardware debugging, and simulation. The physical SpiRob arm and its rigid-link twin share a browser panel for continuous tendon-force control.
 
 While the tools and scripts are intended for general use, their style and arrangement are largely tailored to the latest experiments, which include [modular FREEs](https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70465) digital twin work and TPU-based 3D Spirob digital twin work.
 
@@ -23,6 +23,10 @@ The main repository contains shared configurations and support scripts that may 
 | [`motion-board/`](motion-board/README.md) | Local viewer for inspecting and cleaning saved experiment recordings. | Local computer (Node.js), used in a browser |
 | [`stream-gpio/`](stream-gpio/README.md) | C++ service on the Pi that streams GPIO levels and can read HX711 load cells for monitoring and force control. | Raspberry Pi |
 | [`stream-gpio-monitor/`](stream-gpio-monitor/README.md) | Rust monitor that connects to the Pi over SSH and serves a browser dashboard. | Local computer (Rust), used in a browser |
+| [`debug-board/`](debug-board/README.md) | Browser panel for live tendon control and force feedback. | Raspberry Pi or rigid-link simulation host |
+| [`experiment/`](experiment/README.md) | Scripts and protocols for collecting SpiRob measurements. | Raspberry Pi |
+| [`numeric-rigidlink/`](numeric-rigidlink/README.md) | Rigid-link SpiRob simulation with interactive control and experiment replay. | Simulation host |
+| [`scam/`](scam/README.md) | ElasticaSCAM methods for detecting contact along a Cosserat rod. | Research workstation |
 
 See the [debug tools README](debug/README.md) for Xbox jogging and PID tuning.
 
