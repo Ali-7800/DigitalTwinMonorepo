@@ -33,5 +33,33 @@ def test_force_step_and_reset():
         np.testing.assert_allclose(reset["tip_xyz_m"], initial["tip_xyz_m"])
 
 
+def test_rollout(config="configs/maxwell.json"):
+    a = {"forces_n": [2, 0, 0, 0, 0, 0], "frames": 2}
+    b = {"forces_n": [0, 3, 0, 0, 0, 0]}
+    with TestClient(create_app(device="cpu", config=config)) as client:
+        base = client.post("/step", json={**a, "expected_tick": 0}).json()
+        request = {"expected_tick": base["tick"], "candidates": [[a, b], [b], [a, b]]}
+        assert client.post("/rollout", json={**request, "expected_tick": 0}).status_code == 409
+        for invalid in ([], [[]], [[a], [{"forces_n": [0]}]], [[{**a, "frames": 0}]]):
+            assert client.post("/rollout", json={**request, "candidates": invalid}).status_code == 422
+        response = client.post("/rollout", json=request)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["base_tick"] == base["tick"]
+        first, other, repeat = result["trajectories"]
+        assert first == repeat
+        assert other[0]["applied_forces_n"] != first[0]["applied_forces_n"]
+        assert client.get("/state").json() == base
+        tick = base["tick"]
+        for action, predicted in zip((a, b), first, strict=True):
+            actual = client.post("/step", json={**action, "expected_tick": tick}).json()
+            np.testing.assert_allclose(actual["tip_xyz_m"], predicted["tip_xyz_m"], atol=1e-8)
+            assert actual["applied_forces_n"] == predicted["applied_forces_n"]
+            assert actual["sim_time_s"] == predicted["sim_time_s"]
+            assert actual["tick"] == predicted["tick"]
+            tick = actual["tick"]
+
+
 if __name__ == "__main__":
     test_force_step_and_reset()
+    test_rollout()

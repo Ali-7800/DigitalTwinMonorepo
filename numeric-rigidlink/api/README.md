@@ -18,6 +18,7 @@ process per simulation. Open `http://127.0.0.1:8000/docs` for the API schema.
 | --- | --- |
 | `GET /state` | Read the observation and current tick without advancing time. |
 | `POST /step` | Set one force per tendon and advance 1–60 simulation frames. |
+| `POST /rollout` | Predict each candidate from the current tick and return its trajectory. |
 | `POST /reset` | Restore the initial hanging pose, zero force, and zero simulation time. |
 
 ```sh
@@ -43,6 +44,30 @@ The MPC owns the reference trajectory, tendon allocation, and velocity estimate
 from consecutive timestamped tip samples. Real-to-sim replay can feed recorded
 applied forces with the ramp disabled. Keep hardware mocap timestamps and force
 limits in the hardware interface.
+
+### Predict candidate sequences
+
+Read the current tick and send one or more nonempty sequences. Each action uses
+the same force order, limits, frame duration and ramp behavior as `/step`.
+
+```json
+{
+  "expected_tick": 6,
+  "candidates": [
+    [{"forces_n": [1,0,0,0,0,0], "frames": 3}, {"forces_n": [0,1,0,0,0,0], "frames": 3}],
+    [{"forces_n": [0,1,0,0,0,0], "frames": 6}]
+  ]
+}
+```
+
+`POST /rollout` returns `base_tick` and `trajectories` in candidate order. Each
+trajectory contains one `/state`-shaped observation at the end of each action.
+For this example the first trajectory has predicted ticks 9 and 12, and the
+second has tick 12. Commit the chosen first action with `POST /step` using
+`expected_tick: 6`. A stale base tick returns HTTP 409.
+
+Candidates run sequentially on a separate simulator on the configured device.
+The lockstep server processes other requests after the batch finishes.
 
 Run the CPU smoke test with `httpx` installed.
 
