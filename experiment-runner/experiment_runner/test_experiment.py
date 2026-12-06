@@ -22,6 +22,22 @@ EXAMPLE = HEADER + ZERO + b"0.15,2,0,0,0,0,0\n0.30,0,0,0,0,0,0\n"
 
 
 class ExportTest(unittest.TestCase):
+    def test_observation_exposes_latest_poses_and_motor_mapping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runner = Experiments(directory)
+            runner.on_pose(12.0, 123, "world", "arm_base", (1, 2, 3, 0, 0, 0, 1))
+            runner.on_pose(12.0, 123, "world", "arm_tip", (4, 5, 6, 0, 0, 0, 1))
+            upload = handler(runner, (0, 2, 3, 5, 4, 1))
+            request = SimpleNamespace(path="/observation", wfile=io.BytesIO(),
+                                      send_response=Mock(), send_header=Mock(), end_headers=Mock())
+            upload.do_GET(request)
+            result = json.loads(request.wfile.getvalue())
+            self.assertEqual(result["motor_mapping"], [0, 2, 3, 5, 4, 1])
+            self.assertEqual(result["poses"]["arm_tip"]["pose"][:3], [4, 5, 6])
+            self.assertEqual(result["poses"]["arm_base"]["stamp_ns"], 123)
+            self.assertIsNone(result["controls"])
+            runner.close()
+
     def test_pruning_keeps_newest_finished_uploads_and_ignores_other_folders(self):
         with tempfile.TemporaryDirectory() as directory:
             runner = Experiments(directory)

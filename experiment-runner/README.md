@@ -28,6 +28,13 @@ On the Pi, `make setup-pi` installs and starts `experiment-runner-server`.
 The systemd service listens on TCP port 8000 and holds the hardware lock during each run. While a debug tool owns the motors, uploads receive HTTP 409. GET /status reports ready, running, or paused.
 From a workstation on the lab LAN, replace `<pi-lan-ip>` with the Pi's LAN address.
 
+`GET /observation` provides the latest base and tip pose, their Pi monotonic
+receive times and ROS timestamps, the current trial's latest controls, and the
+zero-based upload-to-motor mapping. The control fields use motor order. The
+`server_time_s` field uses the same Pi monotonic clock as the receive times,
+so clients can compute sample age without synchronizing clocks. Controls are
+null outside a trial. Check pose timestamps and ages before using an observation.
+
 Upload a table and save its result with:
 
     curl --fail-with-body --data-binary @spirob_force_actuation.csv 'http://<pi-lan-ip>:8000/run?unit=N' -o result.csv

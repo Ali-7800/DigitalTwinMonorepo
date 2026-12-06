@@ -78,6 +78,8 @@ class Experiments:
         self.pose_prefix = None
         self.last_pose = 0
         self.last_body_pose = {}
+        self.live_poses = {}
+        self.live_controls = None
         self.mocap_error = None
         self.worker = None
         self.mocap_thread = None
@@ -123,6 +125,8 @@ class Experiments:
         with self.lock:
             self.last_pose = now
             self.last_body_pose[name] = now
+            if name in ("arm_base", "arm_tip"):
+                self.live_poses[name] = dict(received_s=now, stamp_ns=stamp, frame=frame, pose=list(values))
             if self.poses is not None and (self.pose_prefix is None or name.startswith(self.pose_prefix)):
                 row = (now, str(stamp), frame, name, *values)
                 if self.point_clouds is not None:
@@ -317,6 +321,9 @@ class Experiments:
                         break
                     rows = [(now - start, tendon, value, table.unit, *output)
                             for tendon, value, output in zip(TENDONS, values, outputs)]
+                    with self.lock:
+                        self.live_controls = dict(run_id=run["id"], received_s=now, elapsed_s=now-start,
+                                                  unit=table.unit, targets=list(values), outputs=outputs)
                     control_rows.extend(rows)
                     preview_start = time.monotonic()
                     self.emit_preview(run["id"], "controls", rows)
@@ -347,6 +354,7 @@ class Experiments:
                     self.poses = None
                     self.point_clouds = None
                     self.latest_cloud = None
+                    self.live_controls = None
                 try:
                     self.hardware.finish()
                 finally:

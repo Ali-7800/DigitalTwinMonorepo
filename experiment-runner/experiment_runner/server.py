@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from heapq import merge
@@ -117,6 +118,18 @@ def handler(runner, mapping, natnet_command=None, *, keep_runs=0):
 
     class Upload(BaseHTTPRequestHandler):
         def do_GET(self):
+            if self.path == "/observation":
+                with runner.lock:
+                    data = dict(server_time_s=time.monotonic(),
+                                poses=runner.live_poses.copy(), controls=runner.live_controls,
+                                motor_mapping=list(mapping))
+                    body = json.dumps(data, allow_nan=False).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path != "/status":
                 return self.send_error(404)
             with HARDWARE_LOCK.open("a") as lock:
